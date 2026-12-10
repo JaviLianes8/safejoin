@@ -8,10 +8,11 @@ import stat
 import tarfile
 import zipfile
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ._archive import link_target_parts, member_parts
 from ._errors import UnsafePathError
+from ._text import brief, quoted
 
 _ZIP_LINK_LIMIT = 4096
 _READ_ERRORS = (
@@ -49,7 +50,7 @@ def _zip_entries(path: str) -> list[_Entry]:
                             raise zipfile.BadZipFile("oversized symlink target")
                         entry.target = raw.decode("utf-8", "surrogateescape")
             except _READ_ERRORS as exc:
-                entry.problem = f"cannot verify member: {exc}"
+                entry.problem = f"cannot verify member: {brief(exc)}"
             entries.append(entry)
     return entries
 
@@ -64,17 +65,39 @@ def _tar_entries(path: str) -> list[_Entry]:
     return entries
 
 
-def _through_link(pieces: tuple[str, ...], links: set[tuple[str, ...]]) -> bool:
-    return any(pieces[:size] in links for size in range(1, len(pieces)))
+@dataclass
+class _Links:
+    """Symlink member paths as a tree, so a prefix lookup is linear in the path length."""
+
+    children: dict[str, _Links] = field(default_factory=dict)
+    is_link: bool = False
+
+    def add(self, pieces: tuple[str, ...]) -> None:
+        node = self
+        for piece in pieces:
+            node = node.children.setdefault(piece, _Links())
+        node.is_link = True
+
+    def passes_through(self, pieces: tuple[str, ...]) -> bool:
+        """True when a proper prefix of ``pieces`` is a symlink member."""
+        node = self
+        for piece in pieces[:-1]:
+            child = node.children.get(piece)
+            if child is None:
+                return False
+            if child.is_link:
+                return True
+            node = child
+        return False
 
 
-def _check(entry: _Entry, links: set[tuple[str, ...]]) -> str | None:
+def _check(entry: _Entry, links: _Links) -> str | None:
     if entry.problem is not None:
         return entry.problem
     pieces = member_parts(entry.name)
     if entry.special:
         return "device or FIFO member"
-    if _through_link(pieces, links):
+    if links.passes_through(pieces):
         return "its path passes through an earlier symlink member"
     if entry.target is None:
         return None
@@ -83,7 +106,7 @@ def _check(entry: _Entry, links: set[tuple[str, ...]]) -> str | None:
         links.add(pieces)
         if not landing:
             return "symlink to the archive root"
-    if _through_link((*landing, ""), links):
+    if links.passes_through((*landing, "")):
         return "its link target passes through an earlier symlink member"
     return None
 
@@ -102,8 +125,10 @@ def scan_archive(path: str | os.PathLike[str]) -> tuple[int, list[str]]:
     try:
         entries = _zip_entries(text) if zipfile.is_zipfile(text) else _tar_entries(text)
     except _READ_ERRORS as exc:
-        raise ValueError(f"cannot read {text!r} as a zip or tar archive: {exc}") from exc
-    links: set[tuple[str, ...]] = set()
+        raise ValueError(
+            f"cannot read {quoted(text)} as a zip or tar archive: {brief(exc)}"
+        ) from exc
+    links = _Links()
     problems: list[str] = []
     for entry in entries:
         try:
@@ -111,5 +136,5 @@ def scan_archive(path: str | os.PathLike[str]) -> tuple[int, list[str]]:
         except UnsafePathError as exc:
             problem = str(exc)
         if problem is not None:
-            problems.append(f"{entry.name!r}: {problem}")
+            problems.append(f"{quoted(entry.name)}: {problem}")
     return len(entries), problems

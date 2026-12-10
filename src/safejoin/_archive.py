@@ -8,16 +8,17 @@ from ._errors import AbsolutePartError, InvalidPartError, TraversalError
 from ._join import StrPath, SymlinkPolicy, safe_join
 from ._paths import contains, first_link_below, resolved
 from ._rules import check_part, is_rooted, plain_text
+from ._text import quoted, type_name
 
 
 def _screen(value: object, what: str) -> str:
     if not isinstance(value, str):
-        raise TypeError(f"{what} must be str, not {type(value).__name__}")
+        raise TypeError(f"{what} must be str, not {type_name(value)}")
     text = str.__str__(value)
     if "\x00" in text:
-        raise InvalidPartError(f"{what} {text!r} holds a NUL byte", part=text)
+        raise InvalidPartError(f"{what} {quoted(text)} holds a NUL byte", part=text)
     if is_rooted(text, True):
-        raise AbsolutePartError(f"{what} {text!r} is absolute or rooted", part=text)
+        raise AbsolutePartError(f"{what} {quoted(text)} is absolute or rooted", part=text)
     return text
 
 
@@ -38,16 +39,23 @@ def member_parts(name: str) -> tuple[str, ...]:
     naming rules always apply. Empty and ``.`` components are dropped; a name with no
     components left (``""``, ``"./"``) is refused. Raises ``UnsafePathError``
     subclasses that name the member.
+
+    >>> member_parts("docs\\\\readme.txt")
+    ('docs', 'readme.txt')
+    >>> member_parts("../evil.sh")
+    Traceback (most recent call last):
+    ...
+    safejoin.TraversalError: member name '../evil.sh' holds a '..' component
     """
     text = _screen(name, "member name")
     try:
         pieces = _components(text)
     except InvalidPartError as exc:
-        raise InvalidPartError(f"member name {text!r}: {exc}", part=text) from exc
+        raise InvalidPartError(f"member name {quoted(text)}: {exc}", part=text) from exc
     if ".." in pieces:
-        raise TraversalError(f"member name {text!r} holds a '..' component", part=text)
+        raise TraversalError(f"member name {quoted(text)} holds a '..' component", part=text)
     if not pieces:
-        raise InvalidPartError(f"member name {text!r} names no file", part=text)
+        raise InvalidPartError(f"member name {quoted(text)} names no file", part=text)
     return tuple(pieces)
 
 
@@ -58,6 +66,13 @@ def safe_member_path(
 
     ``member_parts(name)`` then ``safe_join`` with Windows rules on, so a link created
     on disk by an earlier member is followed and checked too.
+
+    >>> safe_member_path("extract", "docs/readme.txt", resolve=False).name
+    'readme.txt'
+    >>> safe_member_path("extract", "/etc/passwd")
+    Traceback (most recent call last):
+    ...
+    safejoin.AbsolutePartError: member name '/etc/passwd' is absolute or rooted
     """
     return safe_join(
         base, *member_parts(name), resolve=resolve, symlinks=symlinks, windows_rules=True
@@ -73,13 +88,20 @@ def link_target_parts(member_name: str, target: str, *, hard: bool = False) -> t
     archive: ``a/..`` is refused because if ``a`` is itself a link the OS would climb
     from its target, not from ``a``. An empty result means the archive root and is
     refused for hard links. Use ``safe_link_target`` at extraction time as well.
+
+    >>> link_target_parts("docs/latest", "v2/readme.txt")
+    ('docs', 'v2', 'readme.txt')
+    >>> link_target_parts("docs/latest", "../../etc/passwd")
+    Traceback (most recent call last):
+    ...
+    safejoin.TraversalError: link target '../../etc/passwd' of 'docs/latest' climbs out of the archive
     """
     member = member_parts(member_name)
     text = _screen(target, "link target")
     try:
         pieces = _components(text)
     except InvalidPartError as exc:
-        raise InvalidPartError(f"link target {text!r}: {exc}", part=text) from exc
+        raise InvalidPartError(f"link target {quoted(text)}: {exc}", part=text) from exc
     stack = [] if hard else list(member[:-1])
     seen_name = False
     for piece in pieces:
@@ -88,12 +110,13 @@ def link_target_parts(member_name: str, target: str, *, hard: bool = False) -> t
             stack.append(piece)
         elif seen_name or not stack:
             raise TraversalError(
-                f"link target {text!r} of {member_name!r} climbs out of the archive", part=text
+                f"link target {quoted(text)} of {quoted(member_name)} climbs out of the archive",
+                part=text,
             )
         else:
             stack.pop()
     if hard and not stack:
-        raise InvalidPartError(f"hard link target {text!r} names no file", part=text)
+        raise InvalidPartError(f"hard link target {quoted(text)} names no file", part=text)
     return tuple(stack)
 
 
@@ -104,6 +127,12 @@ def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool
     resolved location of the member's directory (or of ``base`` for a hard link), the
     way PEP 706's ``data`` filter does, and refuses it unless it lands inside the
     resolved base with no unresolved link left below it.
+
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as base:
+    ...     landing = safe_link_target(base, "docs/latest", "v2/readme.txt")
+    ...     landing.relative_to(Path(base).resolve()).as_posix()
+    'docs/v2/readme.txt'
     """
     member_name, target = _screen(member_name, "member name"), _screen(target, "link target")
     link_target_parts(member_name, target, hard=hard)
@@ -117,8 +146,10 @@ def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool
     landing = resolved(start / target.replace("\\", "/"), target)
     if not contains(safe_base, landing):
         raise TraversalError(
-            f"link target {target!r} lands at {landing}, outside base", part=target
+            f"link target {quoted(target)} lands at {quoted(landing)}, outside base", part=target
         )
     if first_link_below(safe_base, landing, target) is not None:
-        raise TraversalError(f"link target {target!r} could not be fully resolved", part=target)
+        raise TraversalError(
+            f"link target {quoted(target)} could not be fully resolved", part=target
+        )
     return landing

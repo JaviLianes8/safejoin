@@ -2,53 +2,26 @@
 
 from __future__ import annotations
 
-import codecs
 import errno
 import os
 import stat
 import sys
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, overload
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
 from ._join import StrPath, SymlinkPolicy, safe_join
+from ._modes import OpenBinaryMode, OpenTextMode, check_text_args, open_flags
 from ._paths import canonical, relative_inside, resolved
 from ._rules import plain_text
+from ._text import quoted
 
 _LINK_ERRNOS = (errno.ELOOP, errno.EMLINK)
 
 
-def _flags(mode: str) -> tuple[int, str, bool]:
-    """Translate an ``open()`` mode into OS flags, an ``fdopen`` mode and a truncate flag."""
-    kinds = [char for char in mode if char in "rwax"]
-    if len(kinds) != 1 or len(set(mode)) != len(mode) or set(mode) - set("rwax+bt"):
-        raise ValueError(f"invalid mode: {mode!r}")
-    if "b" in mode and "t" in mode:
-        raise ValueError(f"invalid mode: {mode!r}")
-    kind, plus = kinds[0], "+" in mode
-    access = os.O_RDWR if plus else (os.O_RDONLY if kind == "r" else os.O_WRONLY)
-    extra = {"r": 0, "w": os.O_CREAT, "a": os.O_CREAT | os.O_APPEND, "x": os.O_CREAT | os.O_EXCL}
-    view = {"r": "r", "w": "w", "a": "a", "x": "w"}[kind] + ("+" if plus else "")
-    return access | extra[kind], view + ("b" if "b" in mode else ""), kind == "w"
-
-
-def _check_text_args(
-    view: str, encoding: str | None, errors: str | None, newline: str | None
-) -> None:
-    """Fail before any file is touched, so ``fdopen`` cannot fail after taking the fd."""
-    if "b" in view and (encoding, errors, newline) != (None, None, None):
-        raise ValueError("binary mode does not take encoding, errors or newline")
-    if encoding is not None:
-        codecs.lookup(encoding)
-    if errors is not None:
-        codecs.lookup_error(errors)
-    if newline not in (None, "", "\n", "\r", "\r\n"):
-        raise ValueError(f"illegal newline value: {newline!r}")
-
-
 def _require_regular(fd: int, path: Path, part: str | None) -> None:
     if not stat.S_ISREG(os.fstat(fd).st_mode):
-        raise InvalidPartError(f"{path} is not a regular file", part=part)
+        raise InvalidPartError(f"{quoted(path)} is not a regular file", part=part)
 
 
 if sys.platform == "win32":
@@ -61,10 +34,12 @@ if sys.platform == "win32":
         try:
             final = Path(final_path(fd))
             if relative_inside(safe_base, final) is None:
-                raise TraversalError(f"opened file {final} is outside base {safe_base}", part=part)
+                raise TraversalError(
+                    f"opened file {quoted(final)} is outside base {quoted(safe_base)}", part=part
+                )
             same = os.path.normcase(canonical(final)) == os.path.normcase(canonical(path))
             if policy == "deny" and not same:
-                raise SymlinkError(f"{path} was reached through a link", part=part)
+                raise SymlinkError(f"{quoted(path)} was reached through a link", part=part)
             _require_regular(fd, path, part)
         except BaseException:
             os.close(fd)
@@ -78,16 +53,16 @@ else:
             return os.open(name, flags, perms, dir_fd=dir_fd)
         except OSError as exc:
             if exc.errno == errno.ENXIO:
-                raise InvalidPartError(f"{name!r} is not a regular file", part=part) from exc
+                raise InvalidPartError(f"{quoted(name)} is not a regular file", part=part) from exc
             if exc.errno in _LINK_ERRNOS:
-                raise SymlinkError(f"{name!r} is a symlink", part=part) from exc
+                raise SymlinkError(f"{quoted(name)} is a symlink", part=part) from exc
             if exc.errno == errno.ENOTDIR:
                 try:
                     is_link = stat.S_ISLNK(os.lstat(name, dir_fd=dir_fd).st_mode)
                 except FileNotFoundError:
                     is_link = True  # it changed under us: treat as a swap
                 if is_link:
-                    raise SymlinkError(f"{name!r} changed while opening", part=part) from exc
+                    raise SymlinkError(f"{quoted(name)} changed while opening", part=part) from exc
             raise
 
     def _platform_open(
@@ -112,6 +87,51 @@ else:
             os.close(opened)
             raise
         return opened
+
+
+@overload
+def safe_open(
+    base: StrPath,
+    *parts: StrPath,
+    mode: OpenTextMode = "r",
+    buffering: int = -1,
+    encoding: str | None = None,
+    errors: str | None = None,
+    newline: str | None = None,
+    symlinks: SymlinkPolicy = "allow_inside",
+    windows_rules: bool | None = None,
+    permissions: int = 0o666,
+) -> IO[str]: ...
+
+
+@overload
+def safe_open(
+    base: StrPath,
+    *parts: StrPath,
+    mode: OpenBinaryMode,
+    buffering: int = -1,
+    encoding: None = None,
+    errors: None = None,
+    newline: None = None,
+    symlinks: SymlinkPolicy = "allow_inside",
+    windows_rules: bool | None = None,
+    permissions: int = 0o666,
+) -> IO[bytes]: ...
+
+
+@overload
+def safe_open(
+    base: StrPath,
+    *parts: StrPath,
+    mode: str,
+    buffering: int = -1,
+    encoding: str | None = None,
+    errors: str | None = None,
+    newline: str | None = None,
+    symlinks: SymlinkPolicy = "allow_inside",
+    windows_rules: bool | None = None,
+    permissions: int = 0o666,
+) -> IO[Any]: ...
 
 
 def safe_open(
@@ -146,22 +166,35 @@ def safe_open(
     because its other names may live outside the base; reads through a hard link are
     not detected. Missing parent directories are not created. ``mode``
     accepts ``r``, ``w``, ``a`` or ``x`` with optional ``+`` and ``b`` or ``t``.
+
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as base:
+    ...     with safe_open(base, "notes.txt", mode="w", encoding="utf-8") as handle:
+    ...         handle.write("hello")
+    ...     with safe_open(base, "notes.txt", encoding="utf-8") as handle:
+    ...         handle.read()
+    5
+    'hello'
     """
-    flags, view, truncate = _flags(mode)
-    _check_text_args(view, encoding, errors, newline)
+    flags, view, truncate = open_flags(mode)
+    check_text_args(view, encoding, errors, newline)
     base_text = plain_text(base, "base")
     texts = [plain_text(item, "parts") for item in parts]
     path = safe_join(base_text, *texts, symlinks=symlinks, windows_rules=windows_rules)
     part = texts[-1] if texts else None
     safe_base = resolved(Path(base_text))
     if not relative_inside(safe_base, path):
-        raise InvalidPartError(f"{path} is the base directory itself, not a file", part=part)
+        raise InvalidPartError(
+            f"{quoted(path)} is the base directory itself, not a file", part=part
+        )
     if path.is_dir():
-        raise InvalidPartError(f"{path} is a directory, not a file", part=part)
+        raise InvalidPartError(f"{quoted(path)} is a directory, not a file", part=part)
     fd = _platform_open(safe_base, path, flags, permissions, symlinks, part)
     try:
         if flags & (os.O_WRONLY | os.O_RDWR) and os.fstat(fd).st_nlink > 1:
-            raise InvalidPartError(f"{path} has other hard links; refusing to write", part=part)
+            raise InvalidPartError(
+                f"{quoted(path)} has other hard links; refusing to write", part=part
+            )
         if truncate:
             os.ftruncate(fd, 0)
     except BaseException:

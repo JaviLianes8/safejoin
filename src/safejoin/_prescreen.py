@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import ntpath
 import os
+from collections import deque
 from pathlib import Path
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
 from ._paths import INVALID_NAME_ERRORS, absolute, canonical, is_link, relative_inside
+from ._text import os_reason, quoted
 
 _MAX_HOPS = 40
 
@@ -55,39 +57,52 @@ def prescreen(base: Path, safe_base: Path, names: tuple[str, ...], part: str | N
     """
     root = canonical(absolute(base))
     bases = (root, canonical(safe_base))
-    pending, current, hops = list(names), root, 0
+    pending, current, hops = deque(names), root, 0
     while pending:
-        name = pending.pop(0)
+        name = pending.popleft()
         if name in ("", "."):
             continue
         if name == "..":
             if current == root:
-                raise TraversalError(f"a link below {root} climbs out of it", part=part)
+                raise TraversalError(f"a link below {quoted(root)} climbs out of it", part=part)
             current = current.parent
             continue
         step = current / name
         try:
             info = os.lstat(step)
         except (FileNotFoundError, NotADirectoryError):
-            current = step
-            continue
+            return  # nothing below a missing component can be a link
+        except ValueError as exc:
+            raise InvalidPartError(
+                f"{quoted(step)} is too long for this system", part=part
+            ) from exc
         except OSError as exc:
             if getattr(exc, "winerror", None) in INVALID_NAME_ERRORS:
-                raise InvalidPartError(f"{step} is not a valid name", part=part) from exc
-            raise SymlinkError(f"cannot inspect {step}: {exc}", part=part) from exc
+                raise InvalidPartError(f"{quoted(step)} is not a valid name", part=part) from exc
+            raise SymlinkError(
+                f"cannot inspect {quoted(step)}: {os_reason(exc)}", part=part
+            ) from exc
         if not is_link(info):
             current = step
             continue
         hops += 1
         if hops > _MAX_HOPS:
-            raise SymlinkError(f"too many links below {root} (a loop?)", part=part)
-        landing = _landing(step, os.readlink(step))
+            raise SymlinkError(f"too many links below {quoted(root)} (a loop?)", part=part)
+        try:
+            target = os.readlink(step)
+        except OSError as exc:
+            raise SymlinkError(
+                f"cannot read link {quoted(step)}: {os_reason(exc)}", part=part
+            ) from exc
+        landing = _landing(step, target)
         if landing is None:
-            raise SymlinkError(f"link {step} points at a device, not a file", part=part)
+            raise SymlinkError(f"link {quoted(step)} points at a device, not a file", part=part)
         for anchor in bases:
             inside = relative_inside(anchor, landing)
             if inside is not None:
-                pending, current = list(inside) + pending, root
+                pending, current = deque((*inside, *pending)), root
                 break
         else:
-            raise TraversalError(f"link {step} points outside the base at {landing}", part=part)
+            raise TraversalError(
+                f"link {quoted(step)} points outside the base at {quoted(landing)}", part=part
+            )

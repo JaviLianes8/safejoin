@@ -9,6 +9,7 @@ import sys
 import unicodedata
 
 from ._errors import AbsolutePartError, InvalidPartError
+from ._text import quoted, type_name
 
 _DEVICE_BASES = ("CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$")
 _DEVICE_NUMBERED = tuple(
@@ -35,7 +36,7 @@ def plain_text(value: object, what: str) -> str:
     """
     text = os.fspath(value)  # type: ignore[call-overload]
     if not isinstance(text, str):
-        raise TypeError(f"{what} must be str or os.PathLike[str], not {type(text).__name__}")
+        raise TypeError(f"{what} must be str or os.PathLike[str], not {type_name(text)}")
     return str.__str__(text)
 
 
@@ -98,18 +99,28 @@ def check_part(part: str | os.PathLike[str], *, windows_rules: bool | None = Non
     component that is a device name, an alternate data stream, ends in a dot or a
     space, or holds a forbidden or look-alike character. ``..`` is not refused here:
     it is legal inside the base and ``safe_join`` decides where it lands.
+
+    >>> check_part("photos/cat.png")
+    >>> check_part("C:x", windows_rules=True)
+    Traceback (most recent call last):
+    ...
+    safejoin.AbsolutePartError: untrusted part 'C:x' is absolute or rooted
+    >>> check_part("CON.txt", windows_rules=True)
+    Traceback (most recent call last):
+    ...
+    safejoin.InvalidPartError: untrusted part 'CON.txt': component 'CON.txt' is a Windows device name
     """
     text = plain_text(part, "parts")
     if "\x00" in text:
-        raise InvalidPartError(f"untrusted part {text!r} holds a NUL byte", part=text)
+        raise InvalidPartError(f"untrusted part {quoted(text)} holds a NUL byte", part=text)
     windows = windows_rules_default(windows_rules)
     if is_rooted(text, windows):
-        raise AbsolutePartError(f"untrusted part {text!r} is absolute or rooted", part=text)
+        raise AbsolutePartError(f"untrusted part {quoted(text)} is absolute or rooted", part=text)
     if not windows:
         return
     for component in split_components(text, True):
         problem = _windows_problem(component)
         if problem is not None:
             raise InvalidPartError(
-                f"untrusted part {text!r}: component {component!r} {problem}", part=text
+                f"untrusted part {quoted(text)}: component {quoted(component)} {problem}", part=text
             )
