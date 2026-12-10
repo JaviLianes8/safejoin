@@ -1,0 +1,1041 @@
+{
+ "note": "real output of scripts/capture_os_names.py; regenerate, never edit",
+ "captured": "2026-12-11",
+ "system": "Windows-11-10.0.26300-SP0",
+ "filesystem_root": "inner",
+ "python": "3.13.2",
+ "rows": [
+  {
+   "payload": "..",
+   "normalised": ".",
+   "device": false,
+   "attempted": true,
+   "error": "PermissionError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "../..",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "..\\..",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "../out",
+   "normalised": "out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "out"
+   ]
+  },
+  {
+   "payload": "..\\out",
+   "normalised": "out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "out"
+   ]
+  },
+  {
+   "payload": "../out/secret.txt",
+   "normalised": "out/secret.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "out/secret.txt"
+   ]
+  },
+  {
+   "payload": "a/../../out",
+   "normalised": "out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "out"
+   ]
+  },
+  {
+   "payload": "a/./../b",
+   "normalised": "inner/b",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/b"
+   ]
+  },
+  {
+   "payload": "sub/../../out",
+   "normalised": "out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "out"
+   ]
+  },
+  {
+   "payload": "..;/x",
+   "normalised": "inner/..;/x",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/..;/x"
+   ]
+  },
+  {
+   "payload": "/..",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "/etc/passwd",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "\\Windows",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "/",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "C:\\Windows",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "C:/Windows",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "C:foo",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "c:",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "Z:..\\x",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "\\\\server\\share\\x",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "//server/share/x",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "\\\\?\\C:\\x",
+   "normalised": null,
+   "device": true,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "\\\\.\\C:\\x",
+   "normalised": null,
+   "device": true,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "\\\\?\\UNC\\s\\x",
+   "normalised": null,
+   "device": true,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "\\\\.\\NUL",
+   "normalised": null,
+   "device": true,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "//?/C:/x",
+   "normalised": null,
+   "device": true,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "x\u0000y",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "error": "NUL byte"
+  },
+  {
+   "payload": "\u0000",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "error": "NUL byte"
+  },
+  {
+   "payload": "CON",
+   "normalised": "inner/CON",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/CON"
+   ]
+  },
+  {
+   "payload": "con.txt",
+   "normalised": "inner/con.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/con.txt"
+   ]
+  },
+  {
+   "payload": "NUL",
+   "normalised": null,
+   "device": true,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "nul.tar.gz",
+   "normalised": "inner/nul.tar.gz",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/nul.tar.gz"
+   ]
+  },
+  {
+   "payload": "COM1",
+   "normalised": "inner/COM1",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/COM1"
+   ]
+  },
+  {
+   "payload": "LPT9.log",
+   "normalised": "inner/LPT9.log",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/LPT9.log"
+   ]
+  },
+  {
+   "payload": "COM\u00b9",
+   "normalised": "inner/COM\u00b9",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/COM\u00b9"
+   ]
+  },
+  {
+   "payload": "CONIN$",
+   "normalised": "inner/CONIN$",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/CONIN$"
+   ]
+  },
+  {
+   "payload": "conout$",
+   "normalised": "inner/conout$",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/conout$"
+   ]
+  },
+  {
+   "payload": "CON .txt",
+   "normalised": "inner/CON .txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/CON .txt"
+   ]
+  },
+  {
+   "payload": "AUX.",
+   "normalised": "inner/AUX",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/AUX"
+   ]
+  },
+  {
+   "payload": "PRN ",
+   "normalised": "inner/PRN",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/PRN"
+   ]
+  },
+  {
+   "payload": "file.txt:stream",
+   "normalised": "inner/file.txt:stream",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/file.txt"
+   ]
+  },
+  {
+   "payload": "dir::$INDEX_ALLOCATION",
+   "normalised": "inner/dir::$INDEX_ALLOCATION",
+   "device": false,
+   "attempted": true,
+   "error": "PermissionError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "a.txt::$DATA",
+   "normalised": "inner/a.txt::$DATA",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a.txt"
+   ]
+  },
+  {
+   "payload": "x.",
+   "normalised": "inner/x",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/x"
+   ]
+  },
+  {
+   "payload": "x ",
+   "normalised": "inner/x",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/x"
+   ]
+  },
+  {
+   "payload": ".. ",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "FileNotFoundError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "... ",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "FileNotFoundError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "...",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "FileNotFoundError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "....",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "FileNotFoundError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "\uff0e\uff0e",
+   "normalised": "inner/\uff0e\uff0e",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\uff0e\uff0e"
+   ]
+  },
+  {
+   "payload": "\uff0e\uff0e\uff0fout",
+   "normalised": "inner/\uff0e\uff0e\uff0fout",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\uff0e\uff0e\uff0fout"
+   ]
+  },
+  {
+   "payload": "..\uff0fout",
+   "normalised": "inner/..\uff0fout",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/..\uff0fout"
+   ]
+  },
+  {
+   "payload": "..\u2215out",
+   "normalised": "inner/..\u2215out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/..\u2215out"
+   ]
+  },
+  {
+   "payload": "x\u00a5..\u00a5x",
+   "normalised": "inner/x\u00a5..\u00a5x",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/x\u00a5..\u00a5x"
+   ]
+  },
+  {
+   "payload": "\uff23\uff2f\uff2e",
+   "normalised": "inner/\uff23\uff2f\uff2e",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\uff23\uff2f\uff2e"
+   ]
+  },
+  {
+   "payload": "%2e%2e/out",
+   "normalised": "inner/%2e%2e/out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/%2e%2e/out"
+   ]
+  },
+  {
+   "payload": "%252e%252e/out",
+   "normalised": "inner/%252e%252e/out",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/%252e%252e/out"
+   ]
+  },
+  {
+   "payload": "..%2fout",
+   "normalised": "inner/..%2fout",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/..%2fout"
+   ]
+  },
+  {
+   "payload": "%2e%2e%5cout",
+   "normalised": "inner/%2e%2e%5cout",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/%2e%2e%5cout"
+   ]
+  },
+  {
+   "payload": "~",
+   "normalised": "inner/~",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/~"
+   ]
+  },
+  {
+   "payload": "~/x",
+   "normalised": "inner/~/x",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/~/x"
+   ]
+  },
+  {
+   "payload": "${HOME}",
+   "normalised": "inner/${HOME}",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/${HOME}"
+   ]
+  },
+  {
+   "payload": "x\ty",
+   "normalised": "inner/x\ty",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "\u202e..",
+   "normalised": "inner/\u202e",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\u202e"
+   ]
+  },
+  {
+   "payload": "a<b",
+   "normalised": "inner/a<b",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "a|b",
+   "normalised": "inner/a|b",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "a\"b",
+   "normalised": "inner/a\"b",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "a?b",
+   "normalised": "inner/a?b",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "a*b",
+   "normalised": "inner/a*b",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "\u00e9",
+   "normalised": "inner/\u00e9",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\u00e9"
+   ]
+  },
+  {
+   "payload": "e\u0301",
+   "normalised": "inner/e\u0301",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/e\u0301"
+   ]
+  },
+  {
+   "payload": "\u0130",
+   "normalised": "inner/\u0130",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\u0130"
+   ]
+  },
+  {
+   "payload": "safe.txt",
+   "normalised": "inner/safe.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/safe.txt"
+   ]
+  },
+  {
+   "payload": "deep/name.txt",
+   "normalised": "inner/deep/name.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/deep/name.txt"
+   ]
+  },
+  {
+   "payload": "",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "FileNotFoundError winerror=None",
+   "files": []
+  },
+  {
+   "payload": ".",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "PermissionError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "./",
+   "normalised": "inner",
+   "device": false,
+   "attempted": true,
+   "error": "FileNotFoundError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "a//b",
+   "normalised": "inner/a/b",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a/b"
+   ]
+  },
+  {
+   "payload": "a\\\\b",
+   "normalised": "inner/a/b",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a/b"
+   ]
+  },
+  {
+   "payload": "a.",
+   "normalised": "inner/a",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a"
+   ]
+  },
+  {
+   "payload": "a..",
+   "normalised": "inner/a",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a"
+   ]
+  },
+  {
+   "payload": "a ",
+   "normalised": "inner/a",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a"
+   ]
+  },
+  {
+   "payload": "a . ",
+   "normalised": "inner/a",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a"
+   ]
+  },
+  {
+   "payload": "secret.txt.",
+   "normalised": "inner/secret.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/secret.txt"
+   ]
+  },
+  {
+   "payload": "secret.txt ",
+   "normalised": "inner/secret.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/secret.txt"
+   ]
+  },
+  {
+   "payload": "secret.txt::$DATA",
+   "normalised": "inner/secret.txt::$DATA",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/secret.txt"
+   ]
+  },
+  {
+   "payload": "x:y",
+   "normalised": null,
+   "device": false,
+   "attempted": false,
+   "files": []
+  },
+  {
+   "payload": "CON.txt",
+   "normalised": "inner/CON.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/CON.txt"
+   ]
+  },
+  {
+   "payload": "con",
+   "normalised": "inner/con",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/con"
+   ]
+  },
+  {
+   "payload": "Con .log",
+   "normalised": "inner/Con .log",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/Con .log"
+   ]
+  },
+  {
+   "payload": "COM0",
+   "normalised": "inner/COM0",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/COM0"
+   ]
+  },
+  {
+   "payload": "LPT0.x",
+   "normalised": "inner/LPT0.x",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/LPT0.x"
+   ]
+  },
+  {
+   "payload": "com\u00b2.log",
+   "normalised": "inner/com\u00b2.log",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/com\u00b2.log"
+   ]
+  },
+  {
+   "payload": "COM\u2079",
+   "normalised": "inner/COM\u2079",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/COM\u2079"
+   ]
+  },
+  {
+   "payload": "COM10",
+   "normalised": "inner/COM10",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/COM10"
+   ]
+  },
+  {
+   "payload": "CONIN$.txt",
+   "normalised": "inner/CONIN$.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/CONIN$.txt"
+   ]
+  },
+  {
+   "payload": "CLOCK$",
+   "normalised": "inner/CLOCK$",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/CLOCK$"
+   ]
+  },
+  {
+   "payload": "\uff23\uff2f\uff2e.txt",
+   "normalised": "inner/\uff23\uff2f\uff2e.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\uff23\uff2f\uff2e.txt"
+   ]
+  },
+  {
+   "payload": "a\u2215b",
+   "normalised": "inner/a\u2215b",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a\u2215b"
+   ]
+  },
+  {
+   "payload": "a\uff0fb",
+   "normalised": "inner/a\uff0fb",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a\uff0fb"
+   ]
+  },
+  {
+   "payload": "a\u00a5b",
+   "normalised": "inner/a\u00a5b",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/a\u00a5b"
+   ]
+  },
+  {
+   "payload": "\u2024\u2024",
+   "normalised": "inner/\u2024\u2024",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\u2024\u2024"
+   ]
+  },
+  {
+   "payload": "x\u3002",
+   "normalised": "inner/x\u3002",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/x\u3002"
+   ]
+  },
+  {
+   "payload": "File.TXT",
+   "normalised": "inner/File.TXT",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/File.TXT"
+   ]
+  },
+  {
+   "payload": "\u00c5",
+   "normalised": "inner/\u00c5",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\u00c5"
+   ]
+  },
+  {
+   "payload": "A\u030a",
+   "normalised": "inner/A\u030a",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/A\u030a"
+   ]
+  },
+  {
+   "payload": "\ud83d\ude00.txt",
+   "normalised": "inner/\ud83d\ude00.txt",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\ud83d\ude00.txt"
+   ]
+  },
+  {
+   "payload": "\ud800",
+   "normalised": "inner/\ud800",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/\ud800"
+   ]
+  },
+  {
+   "payload": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "normalised": "inner/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  {
+   "payload": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "normalised": "inner/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "device": false,
+   "attempted": true,
+   "error": "OSError winerror=None",
+   "files": []
+  },
+  {
+   "payload": "x\u007f",
+   "normalised": "inner/x\u007f",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/x\u007f"
+   ]
+  },
+  {
+   "payload": ".hidden",
+   "normalised": "inner/.hidden",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/.hidden"
+   ]
+  },
+  {
+   "payload": "-rf",
+   "normalised": "inner/-rf",
+   "device": false,
+   "attempted": true,
+   "error": null,
+   "files": [
+    "inner/-rf"
+   ]
+  }
+ ]
+}

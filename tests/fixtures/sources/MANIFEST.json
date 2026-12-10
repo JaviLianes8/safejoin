@@ -1,0 +1,21 @@
+{
+  "note": "public references fetched for the source tests",
+  "files": [
+    {
+      "file": "ms-naming-a-file.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/win32/docs/desktop-src/FileIO/naming-a-file.md",
+      "fetched": "2026-12-11",
+      "size": 19606,
+      "sha256": "bf2485c9f36d278b7d96f947869e36247ff8c56eacda6b65124ad0418d7bdcec",
+      "licence": "Microsoft documentation, CC BY 4.0; local copy only"
+    },
+    {
+      "file": "pep-0706.rst",
+      "url": "https://raw.githubusercontent.com/python/peps/main/peps/pep-0706.rst",
+      "fetched": "2026-12-11",
+      "size": 27231,
+      "sha256": "4931e97999924c961a4300fcb7f6084304525187c2a910d1e450bf6bd37dde88",
+      "licence": "PEP 706, public domain or CC0-1.0-Universal; local copy only"
+    }
+  ]
+}

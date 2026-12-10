@@ -49,7 +49,7 @@ def test_invalid_modes_are_refused_before_touching_anything(tree: Tree, mode: st
 def test_invalid_text_arguments_are_refused_before_creating(tree: Tree) -> None:
     for kwargs in ({"encoding": "nope"}, {"errors": "nope"}, {"newline": "x"}):
         with pytest.raises((LookupError, ValueError)):
-            safe_open(tree.base, "never.txt", mode="w", **kwargs)  # type: ignore[arg-type]
+            safe_open(tree.base, "never.txt", mode="w", **kwargs)  # type: ignore[call-overload]
     with pytest.raises(ValueError):
         safe_open(tree.base, "never.txt", mode="wb", encoding="utf-8")
     assert not (tree.base / "never.txt").exists()
@@ -96,9 +96,9 @@ def test_a_link_swapped_in_after_the_check_never_reaches_outside(tree: Tree, mod
     safe_base = resolved(tree.base)
     checked = safe_base / "race" / "secret.txt"
     _swap_in_link(tree, "race", tree.out)
-    from safejoin._open import _flags
+    from safejoin._modes import open_flags
 
-    flags = _flags(mode)[0]
+    flags = open_flags(mode)[0]
     with pytest.raises((TraversalError, SymlinkError)):
         _platform_open(safe_base, checked, flags, 0o666, "allow_inside", "race")
     assert (tree.out / "secret.txt").read_text(encoding="utf-8") == "secret"

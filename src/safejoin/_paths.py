@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 from pathlib import Path, PureWindowsPath
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
@@ -55,15 +56,17 @@ def absolute(path: Path) -> Path:
 
 
 def _resolve(path: Path) -> Path:
-    """``path.resolve()``, but only the part that exists goes through the OS.
+    """``path.resolve()``, but on Windows only the part that exists goes through the OS.
 
-    The non-strict resolve of a long path whose tail is missing costs one system call
-    per component, each on the whole path: quadratic in the length. Walking down from
-    the root stops at the first missing component, the missing tail is collapsed
-    lexically (which is what ``resolve`` does with it), and only the existing head is
-    resolved. Any other error falls back to ``resolve()`` itself.
+    Windows resolves a path whose tail is missing by asking for the final path of
+    every shorter prefix in turn, each one the whole path long: quadratic in the
+    length (20 seconds for a 32,000 character path). ``ntpath.realpath`` normalises
+    lexically first, so the missing tail holds no ``..`` and can be appended as is
+    once the existing head is resolved. POSIX ``realpath`` is linear enough as it is.
     """
-    parts = path.absolute().parts
+    if sys.platform != "win32":
+        return path.resolve()
+    parts = Path(os.path.abspath(path)).parts
     depth = 1
     while depth < len(parts):
         try:
@@ -75,22 +78,7 @@ def _resolve(path: Path) -> Path:
         depth += 1
     if depth >= len(parts):
         return path.resolve()
-    names: list[str] = []
-    climbs = 0
-    for name in parts[depth:]:
-        if name == "..":
-            if names:
-                names.pop()
-            else:
-                climbs += 1
-        elif name not in ("", "."):
-            names.append(name)
-    head = Path(*parts[:depth])
-    if ".." in parts[depth:]:
-        # A climb can lead back into names that exist (and may be links): walk again.
-        # Each round removes at least one missing name with its "..", so this ends.
-        return _resolve(head.joinpath(*([".."] * climbs), *names))
-    return head.resolve().joinpath(*names)
+    return Path(*parts[:depth]).resolve().joinpath(*parts[depth:])
 
 
 def resolved(path: Path, part: str | None = None) -> Path:
@@ -120,7 +108,9 @@ def lstat_or_none(path: Path, part: str | None = None) -> os.stat_result | None:
     except (FileNotFoundError, NotADirectoryError):
         return None
     except ValueError as exc:
-        raise InvalidPartError(f"{quoted(path)} is too long for this system", part=part) from exc
+        raise InvalidPartError(
+            f"{quoted(path)} cannot be a file name on this system", part=part
+        ) from exc
     except OSError as exc:
         if getattr(exc, "winerror", None) in INVALID_NAME_ERRORS:
             raise InvalidPartError(f"{quoted(path)} is not a valid name", part=part) from exc

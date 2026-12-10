@@ -74,7 +74,7 @@ def prescreen(base: Path, safe_base: Path, names: tuple[str, ...], part: str | N
             return  # nothing below a missing component can be a link
         except ValueError as exc:
             raise InvalidPartError(
-                f"{quoted(step)} is too long for this system", part=part
+                f"{quoted(step)} cannot be a file name on this system", part=part
             ) from exc
         except OSError as exc:
             if getattr(exc, "winerror", None) in INVALID_NAME_ERRORS:
