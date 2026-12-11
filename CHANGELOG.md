@@ -167,3 +167,6 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 - Both accept `resolve=False` for a purely lexical check that never touches the
   filesystem. Guards the path traversal / zip slip threat model. Zero runtime
   dependencies, fully typed, ships `py.typed`.
+
+[Unreleased]: https://github.com/JaviLianes8/safejoin/compare/v1.0.0...main
+[1.0.0]: https://github.com/JaviLianes8/safejoin/releases/tag/v1.0.0
