@@ -126,7 +126,12 @@ def test_a_kelvin_sign_sibling_is_outside(tmp_path: Path) -> None:
 
 @windows_only
 def test_a_case_sensitive_sibling_is_outside(tmp_path: Path) -> None:
-    root = tmp_path / "cs"
+    base, sibling = _case_sensitive_pair(tmp_path / "cs")
+    _assert_sibling_is_outside(base, sibling)
+
+
+def _case_sensitive_pair(root: Path) -> tuple[Path, Path]:
+    """``root/data`` and ``root/DATA``, two directories, with a junction data/j -> DATA."""
     root.mkdir()
     switch = ["fsutil", "file", "setCaseSensitiveInfo", str(root), "enable"]
     if subprocess.run(switch, capture_output=True, check=False).returncode != 0:
@@ -136,7 +141,7 @@ def test_a_case_sensitive_sibling_is_outside(tmp_path: Path) -> None:
     sibling.mkdir()
     assert sorted(os.listdir(root)) == ["DATA", "data"]
     _sibling_through_junction(base, sibling)
-    _assert_sibling_is_outside(base, sibling)
+    return base, sibling
 
 
 @windows_only
@@ -156,10 +161,7 @@ def test_each_layer_refuses_the_escapes_on_its_own(
     monkeypatch.setattr("safejoin._join.first_link_below", lambda *args: None)
     with pytest.raises(SymlinkError):
         safe_join(tree.base, "junc:evil", windows_rules=False)
-    base, sibling = tmp_path / "pak", tmp_path / "pa\u212a"
-    base.mkdir()
-    sibling.mkdir()
-    _sibling_through_junction(base, sibling)
+    base, _ = _case_sensitive_pair(tmp_path / "cs")
     monkeypatch.setattr("safejoin._join.prescreen", lambda *args: None)
     with pytest.raises(UnsafePathError):
         safe_join(base, "j", "secret.txt")
