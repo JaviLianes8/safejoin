@@ -1,5 +1,7 @@
 # safejoin
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 Join a trusted base directory with untrusted path parts (a URL segment, a form field,
 a zip or tar member name) and get back a path that stays inside the base at the moment
 of the call, or a typed error that names the offending part. Typed, zero dependencies, and
