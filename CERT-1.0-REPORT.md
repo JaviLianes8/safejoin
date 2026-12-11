@@ -11,32 +11,33 @@ Progress:
 - [x] Five QA lenses, round 1 at d06c0dd: every finding fixed with a contract (item 19, re-verification pending)
 - [x] Gates, matrix and mutation round on the fixed head (items 10, 15, 18)
 - [x] QA round 2 at 2600df6: B1, C1, A7, A8, E5 to E9 fixed with contracts; gates, matrix, item 14 and mutation round 2 on the final code (d0a106e)
+- [x] QA round 3 at 3835e23: C2, C3, B2 to B4, A9, A10, S1, C1j, B1b fixed with contracts; matrix and mutation round 3 on the final code (cc03ba8), gates and item 14 on e87cd7d (guide split into five documents)
 - [ ] Independent reviewer (item 16): pending
 - [ ] PR and trace guard (item 17): PR #3 open; merge and PyPI publish left to the maintainer
 
-## Scorecard (at the head of PR #3, code at d0a106e)
+## Scorecard (at the head of PR #3, code at cc03ba8, docs at e87cd7d)
 
 | # | Item | Verdict | Evidence |
 | --- | --- | --- | --- |
-| 1 | API reviewed for stability | PASS | Same fifteen names as 0.2.0, same parameters, defaults, error classes and `reason` tags, same four commands; `--version` and `python -m safejoin` added; every behaviour change in CHANGELOG 1.0.0 and the guide's "Upgrading from 0.2" |
+| 1 | API reviewed for stability | PASS | Same fifteen names as 0.2.0, same parameters, defaults, error classes and `reason` tags, same four commands; `--version` and `python -m safejoin` added; every behaviour change in CHANGELOG 1.0.0 and `UPGRADING.md` |
 | 2 | `__all__` exact | PASS | `test_contract` pins `__all__`; `test_the_package_exposes_only_its_public_names` pins `dir(safejoin)` |
-| 3 | Docstrings with runnable examples | PASS | `>>>` examples on every public function, error class, `RESERVED_NAMES` and `SymlinkPolicy`; README and GUIDE `pycon` blocks and `$ safejoin` transcripts run in `test_docs` |
+| 3 | Docstrings with runnable examples | PASS | `>>>` examples on every public function, error class, `RESERVED_NAMES` and `SymlinkPolicy`; `pycon` blocks of README, GUIDE and WINDOWS and the `$ safejoin` transcripts run in `test_docs`, which also checks the links of all five documents |
 | 4 | Typed end to end | PASS | `mypy --strict src tests` clean; `py.typed` shipped; `test_typing` runs mypy on a strict consumer and pins `IO[str]`, `IO[bytes]`, `IO[Any]` by mode, now also from an installed wheel (E9) |
 | 5 | Typed, documented, safe errors | PASS | errors table in GUIDE, now including the `OSError` of the open itself; messages quote at most 60 characters of any input, and `scan` keeps foreign error text to one line of 60 (`test_foreign_error_text_is_one_short_line`) |
-| 6 | Contract asserts the full promise | PASS | 441 passed, 10 skipped in a clean clone at d0a106e: promise per public name, the three escapes, the link prescreen of every resolving function (real pipe server, unroutable share, alias spellings), OS captures, sources, `tarfile` oracle, fuzz, timing, edge and layer contracts |
+| 6 | Contract asserts the full promise | PASS | 478 passed, 11 skipped in a clean clone at e87cd7d: promise per public name, the three escapes, the link prescreen of every resolving function (real pipe server, unroutable share, alias spellings), where Windows lands every link target (`test_landing_oracle`, written through the real link), linear scaling of `deny`, OS captures, sources, `tarfile` oracle, fuzz, timing, edge and layer contracts |
 | 7 | Real ground truth | PASS | OS captures on Windows 11 build 26300 and WSL2 Linux; Microsoft naming rules and PEP 706 fetched 2026-12-11 (manifest tracked); `tarfile.data_filter` oracle; escapes reproduced on real NTFS (junctions, a Kelvin-sign sibling, a case-sensitive folder, alternate streams) |
 | 8 | Real e2e incl. PyPI upgrade | PASS | wheel in clean venvs, suite from the sdist with `src` removed and `SAFEJOIN_WHEEL` set, CLI by subprocess; PyPI 0.2.0 upgraded in place on every interpreter with a pipe and alias probe, see "Interpreter matrix" |
 | 9 | Seeded fuzz, no crash, hang or blow-up | PASS | `test_fuzz`, `test_fuzz_hostile`, timing contracts; lens c: linear scaling, 54k hostile paths, races without escape |
-| 10 | Every interpreter on this PC | PASS | 3.10.19, 3.11.9, 3.12.12, 3.13.2, 3.13.17, 3.14.2, 3.14.2t and WSL 3.14.4, wheel e2e and PyPI 0.2.0 upgrade on each, see "Interpreter matrix" |
-| 11 | README | PASS | `twine check --strict` PASSED at d0a106e; guarantees restated for the link prescreen, alias spellings and the Windows open |
+| 10 | Every interpreter on this PC | PASS | 3.10.19, 3.11.9, 3.12.12, 3.13.2, 3.13.17, 3.14.2, 3.14.2t and WSL 3.14.4 at cc03ba8, wheel e2e and PyPI 0.2.0 upgrade on each, see "Interpreter matrix" |
+| 11 | README | PASS | `twine check --strict` PASSED at e87cd7d; guarantees restated for the link prescreen, alias spellings, where link targets land and the Windows open |
 | 12 | CHANGELOG dated 1.0.0 | PASS | `## [1.0.0] - 2026-12-11` with a Security section for the three escapes |
 | 13 | pyproject | PASS | 1.0.0, Production/Stable, 3.10 to 3.14, MIT, Homepage/Source/Issues/Changelog, keywords, no dependencies (contract-tested) |
-| 14 | sdist and wheel contents | PASS | wheel (21 entries, byte-identical at 0c75dd5 and d0a106e): fifteen modules, `py.typed`, LICENSE; sdist (57 entries): src, tests with the OS captures and the sources `MANIFEST.json` only, the two capture scripts, docs. No scratch files, no third-party text |
-| 15 | Gates exit 0 alone | PASS | at d0a106e: `ruff format --check .`, `ruff check .`, `mypy --strict src tests`, `pytest` (441 passed, 10 skipped), see "Gates" |
+| 14 | sdist and wheel contents | PASS | wheel (24 entries; the code is byte-identical at cc03ba8 and e87cd7d, only `METADATA` and `RECORD` differ, from the README): seventeen modules, `py.typed`, LICENSE; sdist (68 entries): src, tests with the OS captures and the sources `MANIFEST.json` only, the two capture scripts, the five documents. No scratch files, no third-party text |
+| 15 | Gates exit 0 alone | PASS | at e87cd7d: `ruff format --check .`, `ruff check .`, `mypy --strict src tests`, `pytest` (478 passed, 11 skipped), see "Gates" |
 | 16 | Independent reviewer | pending | |
 | 17 | PR, trace guard | pending | PR #3 open from `release/1.0.0`; merge and PyPI publish left to the maintainer |
-| 18 | Mutation round | PASS | author round: 50 mutations; fix round: 19; round 2: 31 (the 19 again, lens e round 2 survivors, C1/B1 undone), all killed, see below |
-| 19 | Five QA lenses | pending | round 1 at d06c0dd: a FAIL, b FAIL, c FAIL, d PASS, e FAIL; round 2 at 2600df6: d PASS, b FAIL (B1), new findings from a, c, e (C1, A7, A8, E5 to E9); all fixed below; re-verification by the lenses pending |
+| 18 | Mutation round | PASS | author round: 50 mutations; fix round: 19; round 2: 31; round 3: 21 on Windows plus 2 on WSL (round 3 survivors S1, C1j, B1b, the lens e round 3 pins, every round 3 fix undone), all killed, see below |
+| 19 | Five QA lenses | pending | round 1 at d06c0dd: a FAIL, b FAIL, c FAIL, d PASS, e FAIL; round 2 at 2600df6: d PASS, b FAIL (B1), new findings from a, c, e; round 3 at 3835e23: d PASS, B1 closed, C2 (high), C3, B2 to B4, A9, A10 and three mutation survivors; all fixed below; re-verification by the lenses pending |
 
 ## Baseline on 0.2.0 (e0fbabe, before any change)
 
@@ -148,6 +149,31 @@ Upgrade probe on every Windows interpreter (PyPI 0.2.0, then the wheel in the sa
 connections from `safe_link_target` and an alias-spelled `is_within`, and an alias-spelled link
 inside the base, see "Interpreter matrix".
 
+## QA round 3 (3835e23, code d0a106e) and fixes (item 19)
+
+Lens d PASS (3.10.19, 3.13.17, WSL 3.14.4, laptop 3.14.6, upgrade from 0.2.0). Lens b: B1 closed, B2 to
+B4 below. Lenses a, c and e: no escape at d0a106e; C1, B1, A7, E5, E6, E8, E9 closed; the findings and
+mutation survivors below. "Old" is the contract run against 3835e23 with the new tests copied in, "new"
+at the final code (Windows 3.13.2 unless noted; 65488ba is the intermediate push of this round).
+
+| Finding | Fix | Contract | Old | New |
+| --- | --- | --- | --- | --- |
+| C2 (high, Windows) a relative link target with a root and no drive (`\w\b\x`) was placed on the current drive; Windows reads it from the root of the link's own volume. A link to another drive that pointed back this way passed as inside (`is_within` `True`, `safe_link_target` accepted, the write went to the other drive), and to a pipe there the resolve connected | `_reparse` reads the reparse data itself (`FSCTL_GET_REPARSE_POINT` on the link, opened without following): the substitute name and the relative flag `os.readlink` drops. `_landing` places every target as Windows does: an absolute one only as a disk, share or volume object path (anything else is a device); a relative one from the link's real directory (`GetFinalPathNameByHandle`, which undoes subst and mapped drives) and, with a leading backslash, from that directory's volume root (`GetVolumePathName`); `..` by name, and a climb above the volume is refused as Windows refuses it. A target name Windows keeps while `lstat` would rewrite it (`x.`, `NUL`, a stream, a drive) stops the walk at its parent and the link is refused | `test_contract_landing::test_a_rooted_target_on_another_drive_is_read_on_that_drive` (exact repro: base on D:, link to a folder on C:, rooted link back; the pipe variant counts 0 connections over `is_within`, `safe_join`, `safe_link_target`, `safe_member_path`, `safe_open`; scratch folders on both drive roots removed in `finally`), `test_a_rooted_target_starts_at_the_root_of_the_real_volume` (subst drive, current directory on it; the test then writes through the link and finds the file outside), `test_landing_oracle::test_every_landing_is_where_windows_writes` (9 spellings: relative, `..`, rooted, bare root, subst drive, local, `\\?\`, admin share; from a folder and from its subst spelling; the file Windows writes through each link is found where `landing` said), `test_a_target_name_windows_does_not_rewrite_is_never_followed` (`sub\x.` created with `\\?\`, linked to a pipe: 0 connections), `test_a_target_that_climbs_above_its_volume_is_refused` | FAIL (cross drive: `is_within` `True` on 3835e23 and 65488ba; subst: FAIL on 65488ba, 3835e23 refused it only through B4's text comparison; `x.` pipe: `is_within` `True` on both) | PASS |
+| C2b (found while fixing C2, Python 3.10) `Path.resolve()` handed back a dangling link's rooted target without a drive; since 65488ba compares the result by `os.stat`, that read it on the current drive (the cross drive repro returned `\sj-...\b\x.txt` on 3.10) | `resolved()` refuses a resolution that is not a full path (`SymlinkError`) | `test_a_resolution_without_a_drive_is_refused` | FAIL | PASS |
+| C2c (found by the matrix, Python 3.10 and 3.11) a base that is a bare volume GUID root (`\\?\Volume{...}\`) failed `test_a_drive_root_spelled_by_volume_guid_is_the_base` since 65488ba: pathlib before 3.12 drops that root's backslash, so `os.stat` opened the volume device, not its root folder | `_resolve` resolves a bare extended volume through `os.path.realpath` of its root | the existing contract, now run on 3.10.19 and 3.11.9 | FAIL on 3.10.19 at 65488ba | PASS |
+| C3 `symlinks="deny"` quadratic: `a/` x 64,000 took 7.8 s | `first_link_as_written` keeps the existing directories as a stack and only counts depth below a missing name | `test_contract_linear` (1x, 2x, 4x, 8x of 4,000 components, best of 3: below a missing name and in and out of a real directory; 8x must stay under 16x) | FAIL (ratio 31) | PASS (ratio 5.6; 64,000 in 0.23 s) |
+| B2 a member that resolves to the base itself (`d` -> `.`) was accepted, unlike `tarfile.data_filter` on 3.13+ | fixed at 7e4b1a6: `safe_member_path` and `safe_link_target` refuse it | `test_contract_limits::test_a_member_that_lands_on_the_base_itself_is_refused` | FAIL | PASS |
+| B3 a base with the `\\?\` prefix refused a `..` that stays inside on 3.10 | `absolute()` collapses `..` below the drive, share or volume of an extended path itself; `_resolve` resolves that form | `test_an_extended_base_collapses_its_own_dots` (emulates a `GetFullPathName` that leaves extended paths alone, as on the QA machine; `safe_join`, `safe_link_target`, `is_within`) | FAIL on 3.10.19 (3.13 normalises on its own) | PASS on 3.10.19 and 3.13.2 |
+| B4 a base written `\\localhost\D$\...` refused an absolute link inside it spelled `D:\...` | fixed at 7e4b1a6: the result of `resolve()` is compared with the base by `os.stat` | `test_contract_spellings::test_a_base_on_an_admin_share_accepts_links_spelled_locally` | FAIL | PASS |
+| A9 the over-long name contract depended on `LongPathsEnabled` | fixed at 7e4b1a6: `check_part` counts 255 UTF-16 units (bytes on POSIX) itself, before any OS call | `test_contract_limits::test_an_over_long_name_is_an_invalid_part_wherever_it_is` (also `resolve=False` and `symlinks="deny"`, which never ask the OS) | FAIL | PASS |
+| A10 CHANGELOG `[0.1.0]` undated; docs to match C2 and C3 | `[0.1.0] - not published`, as in the rest of the catalogue (0.1.0 never reached PyPI); README "What is refused", GUIDE step 6, "Upgrading" and CHANGELOG state where links land and the refusals; the 3.10 `\\?\` limitation is gone from the guide; the guide is split into `GUIDE.md`, `WINDOWS.md`, `ARCHIVES.md` and `UPGRADING.md` (all shipped in the sdist, linked from GUIDE and README, examples run by `test_docs`) so every document but this report is at or under 200 lines. The README "Why another one" bullet already said the Windows open may reach a link's target before the handle is refused | `test_docs` (the GUIDE example of a 1,006-character part, broken by A9 at 65488ba, now uses 206) | n/a | PASS |
+| S1 `_scan._check` `passes_through((*landing, ""))` -> `passes_through(landing)` survived | tar with `l` -> `d`, then `m` -> `l` must report `m` | `test_scan::test_a_link_to_an_earlier_symlink_itself_is_reported` | PASS (pin) | kills S1 |
+| C1j the base's resolved share dropped from the allowed shares survived | base on a drive mapped with `net use` to `\\localhost\D$\...`, a relative link inside it (its real directory is the UNC spelling) | `test_contract_landing::test_a_base_on_a_mapped_share_follows_links_relative_to_it` (mapping removed in `finally`) | PASS (pin) | kills C1j |
+| B1b `samestat` of `_start` forced to `False` survived | base whose own subst drive root is the target of a link inside it | `test_contract_landing::test_a_drive_root_spelled_by_subst_is_the_base` (subst removed in `finally`) | PASS (pin) | kills B1b |
+
+New modules: `_reparse.py` (reparse data, final directory, volume root) and `_landing.py` (the landing
+rules); every source and test file stays at or under 200 lines.
+
 ## Mutation rounds (item 18)
 
 Author round (before QA): 50 hand-written mutations over every module, each with the full suite
@@ -211,37 +237,72 @@ Old-code proof for the round 2 pins: on 2600df6 with the new tests copied in, E5
 All 31 killed; M1, M2 and M14 are POSIX paths and equivalent on Windows (M2 needs the injected
 POSIX race, M14 `ENAMETOOLONG`, which Windows reports as an invalid name).
 
+Round 3, at cc03ba8: each mutation applied alone in a separate worktree, focus test first, then the
+full suite with `-x`. Windows 3.13.2; N6 also on 3.10.19; WSL Ubuntu, Python 3.14.4, for the POSIX paths.
+
+| # | Mutation | Where run | Killed by |
+| --- | --- | --- | --- |
+| S1 | `_scan`: `passes_through((*landing, ""))` -> `passes_through(landing)` | Windows | `test_a_link_to_an_earlier_symlink_itself_is_reported` |
+| C1j | the base's resolved share dropped from the allowed shares | Windows | `test_a_base_on_a_mapped_share_follows_links_relative_to_it` |
+| B1b | `samestat` of the walk start forced to `False` | Windows | `test_a_drive_root_spelled_by_subst_is_the_base` |
+| E10 | scan key without the final NFKC | Windows | `test_names_equal_only_after_folding_twice_are_one_chain` |
+| E11 | block device member not reported | Windows | `test_every_device_or_fifo_member_is_reported` |
+| E12 | `safe_open` on Windows skips the regular file check | Windows | `test_a_handle_that_is_not_a_regular_file_is_refused` |
+| E13 | device link target raises another error type | Windows | `test_a_link_to_a_device_cannot_be_a_link_target` |
+| E15 | lower-case extended UNC read as a local path | Windows | `test_an_extended_unc_target_in_lower_case_is_another_share` |
+| E16 | type names not cut in messages | Windows | `test_a_long_type_name_is_cut_in_messages` |
+| N1 | C2: a rooted target placed on the link's drive root, not its volume root | Windows | `test_a_rooted_target_starts_at_the_root_of_the_real_volume` |
+| N2 | C2: the relative flag of the reparse data ignored | Windows | `test_every_landing_is_where_windows_writes` |
+| N3 | C2: names Windows does not rewrite followed | Windows | `test_a_target_name_windows_does_not_rewrite_is_never_followed` |
+| N4 | C2: a climb above the volume clamped to its root | Windows | `test_a_target_that_climbs_above_its_volume_is_refused` |
+| N5 | C3: the deny walk made quadratic again | Windows, WSL | `test_symlinks_deny_is_linear_below_a_missing_name` |
+| N6 | B3: no `..` collapse in extended paths | Windows 3.10.19 | `test_an_extended_base_collapses_its_own_dots` (survives on 3.13.2, which collapses on its own: equivalent there) |
+| N7 | C2b: a resolution without a drive accepted | Windows | `test_a_resolution_without_a_drive_is_refused` |
+| N8 | C2: a subst drive not undone before the volume root | Windows | `test_every_landing_is_where_windows_writes` |
+| N9 | B2: a member on the base itself accepted | Windows | `test_a_member_that_lands_on_the_base_itself_is_refused` |
+| N10 | B4: text comparison after `resolve()` instead of identity | Windows | `test_a_base_on_an_admin_share_accepts_links_spelled_locally` |
+| N11 | A9: component length not checked | Windows | `test_an_over_long_name_is_an_invalid_part_wherever_it_is` |
+| N12 | C2: a walk cut short at a rewritten name accepted when inside | Windows | `test_a_target_name_windows_does_not_rewrite_is_never_followed` |
+| M34 | `O_NONBLOCK` dropped from the POSIX scan open | WSL | `test_contract_limits` (1 failed) |
+
+All 23 killed (N6 on 3.10.19, where the fix matters).
+
 ## Packaging and end-to-end (items 8, 10, 14)
 
-- Built from a clean clone of GitHub at c5132a4 with `python -m build`; `twine check --strict`
-  PASSED for both. Wheel sha256 `e86eb92e...` (byte-identical to the build at f2ce45a; the later
-  commit touches tests only), sdist sha256 `726b290f...`.
-- Wheel: `__init__`, `__main__`, `_archive`, `_cli`, `_errors`, `_inside`, `_join`, `_modes`,
-  `_open`, `_paths`, `_prescreen`, `_rules`, `_scan`, `_text`, `_winfinal`, `py.typed`,
-  `licenses/LICENSE`, metadata and the `safejoin` entry point.
-- sdist (54 entries): `src`, `tests` with the OS captures and the sources `MANIFEST.json` only,
-  `scripts/capture_os_names.py`, `scripts/fetch_sources.py`, README, GUIDE, CHANGELOG,
-  CONTRIBUTING, LICENSE, pyproject, `.gitignore`. No third-party text, no scratch files.
+- Built from a clean clone at e87cd7d with `python -m build`; `twine check --strict` PASSED for
+  both. Wheel sha256 `0a9021a5...`, sdist sha256 `dea8707e...`. The matrix ran on the wheel built at
+  cc03ba8 (`be7e1b86...`): the modules are byte-identical, only `METADATA` (the README) and `RECORD`
+  differ.
+- Wheel: `__init__`, `__main__`, `_archive`, `_archivefile`, `_cli`, `_errors`, `_inside`, `_join`,
+  `_landing`, `_modes`, `_open`, `_paths`, `_prescreen`, `_reparse`, `_rules`, `_scan`, `_text`,
+  `_winfinal`, `py.typed`, `licenses/LICENSE`, metadata and the `safejoin` entry point.
+- sdist (68 entries): `src`, `tests` with the OS captures and the sources `MANIFEST.json` only,
+  `scripts/capture_os_names.py`, `scripts/fetch_sources.py`, README, GUIDE, WINDOWS, ARCHIVES,
+  UPGRADING, CHANGELOG, CONTRIBUTING, LICENSE, pyproject, `.gitignore`. No third-party text, no
+  scratch files.
 
 ### Interpreter matrix
 
 Per interpreter: the wheel in a clean venv, the suite run from the extracted sdist with `src`
 removed and `SAFEJOIN_WHEEL` pointing at the same wheel (the import is checked to come from
 `site-packages`), `test_typing` against the installed wheel, then a second venv with PyPI 0.2.0
-probed, upgraded in place to the wheel and probed again. 3.10.19, 3.11.9 and 3.13.2 ran at d0a106e, the
-others at 0c75dd5: same wheel byte for byte (sha256 `828345c9...`), d0a106e only adds a skip to the
-case-sensitive fixture.
+probed, upgraded in place to the wheel and probed again. All at cc03ba8.
 
 | Interpreter | Suite | Upgrade from PyPI 0.2.0 |
 | --- | --- | --- |
-| 3.10.19 (uv) | 440 passed, 11 skipped | as below |
-| 3.11.9 | 439 passed, 12 skipped | as below |
-| 3.12.12 (uv) | 441 passed, 10 skipped | as below |
-| 3.13.2 | 441 passed, 10 skipped | as below |
-| 3.13.17 | 441 passed, 10 skipped | as below |
-| 3.14.2 (uv) | 441 passed, 10 skipped | as below |
-| 3.14.2t (uv, GIL disabled) | 441 passed, 10 skipped | as below |
-| WSL2 Ubuntu, Linux 6.6.87.2, Python 3.14.4 | 419 passed, 32 skipped | 0.2.0 to 1.0.0 in place, `--version` and `check` by subprocess |
+| 3.10.19 (uv) | 473 passed, 12 skipped | as below |
+| 3.11.9 | 474 passed, 11 skipped | as below |
+| 3.12.12 (uv) | 474 passed, 11 skipped | as below |
+| 3.13.2 | 474 passed, 11 skipped | as below |
+| 3.13.17 | 474 passed, 11 skipped | as below |
+| 3.14.2 (uv) | 474 passed, 11 skipped | as below |
+| 3.14.2t (uv, GIL disabled) | 474 passed, 11 skipped | as below |
+| WSL2 Ubuntu, Linux 6.6.87.2, Python 3.14.4 | 438 passed, 47 skipped | 0.2.0 to 1.0.0 in place, `--version` and `check` by subprocess |
+
+Upgrade probe on every Windows interpreter: with 0.2.0, `safe_link_target` and an alias-spelled
+`is_within` made 2 connections to a planted pipe; after the upgrade, 0 connections, and a rooted
+link that Windows reads on another volume is not reported inside. Earlier rounds (d0a106e and
+before) are kept below for the record.
 
 Upgrade probe on every Windows interpreter: with 0.2.0, `safe_link_target` and an alias-spelled
 `is_within` made 4 connections to a planted pipe and an alias-spelled link inside the base raised
@@ -266,14 +327,14 @@ third-party copies are not shipped, `test_typing` where mypy is not installed in
 
 ## Gates (item 15)
 
-Each command run alone in a clean clone at d0a106e, Windows, Python 3.13.2:
+Each command run alone in a clean clone at e87cd7d, Windows, Python 3.13.2:
 
 | Command | Result |
 | --- | --- |
-| `ruff format --check .` | exit 0, 51 files already formatted |
+| `ruff format --check .` | exit 0, 62 files already formatted |
 | `ruff check .` | exit 0 |
-| `mypy --strict src tests` | exit 0, 43 source files |
-| `pytest` | exit 0, 441 passed, 10 skipped |
+| `mypy --strict src tests` | exit 0, 51 source files |
+| `pytest` | exit 0, 478 passed, 11 skipped (4 more than the matrix: the three new documents in `test_docs`) |
 | `python -m build`, `twine check --strict` | both PASSED |
 
 ## Pending
