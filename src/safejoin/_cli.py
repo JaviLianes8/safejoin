@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import sys
 from collections.abc import Sequence
 from typing import NoReturn
 
+from . import __version__
 from ._errors import UnsafePathError
 from ._join import is_within, safe_join
 from ._scan import scan_archive
+from ._text import brief
 
 EXAMPLES = """\
 examples:
@@ -24,8 +27,10 @@ examples:
   safejoin member "docs/readme.txt" "../evil"     # checks archive member names
   safejoin scan upload.zip                        # audits every member and link
 
-exit status: 0 when everything is safe, 1 when anything is unsafe or on error.
+exit status: 0 when everything is safe, 1 when anything is unsafe or on error,
+130 when interrupted.
 """
+_MESSAGE = 200
 
 
 class _Parser(argparse.ArgumentParser):
@@ -33,6 +38,9 @@ class _Parser(argparse.ArgumentParser):
 
     def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
+        # argparse echoes the bad argument at full length; keep the line short.
+        if len(message) > _MESSAGE:
+            message = message[: _MESSAGE - 3] + "..."
         self.exit(1, f"{self.prog}: error: {message}\n")
 
 
@@ -44,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
     check = sub.add_parser("check", help="join parts onto a base and print the safe path")
     check.add_argument("base", help="trusted base directory")
@@ -111,27 +120,71 @@ def _scan(args: argparse.Namespace) -> int:
     count, problems = scan_archive(args.archive)
     for problem in problems:
         print(f"safejoin: unsafe: {problem}", file=sys.stderr)
-    print(f"{count} members checked, {len(problems)} unsafe")
+    noun = "member" if count == 1 else "members"
+    print(f"{count} {noun} checked, {len(problems)} unsafe")
     return 1 if problems else 0
 
 
-def _tolerant_streams() -> None:
-    """Never crash on a path the console encoding cannot show."""
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(errors="backslashreplace")
+def _set_up_streams() -> None:
+    """Print paths on stdout exactly as the OS spells them; never crash on stderr.
+
+    A pipe on Windows would otherwise get the ANSI code page, and a name it cannot
+    encode would come out escaped: a path that does not exist.
+    """
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        encoding, errors = sys.getfilesystemencoding(), sys.getfilesystemencodeerrors()
+        sys.stdout.reconfigure(encoding=encoding, errors=errors)
+    if isinstance(sys.stderr, io.TextIOWrapper):
+        sys.stderr.reconfigure(errors="backslashreplace")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command line tool and return its exit status."""
-    _tolerant_streams()
+    """Run the command line tool and return its exit status.
+
+    >>> main(["member", "docs/readme.txt"])
+    docs/readme.txt
+    0
+    """
+    _set_up_streams()
     args = build_parser().parse_args(argv)
     handlers = {"check": _check, "within": _within, "member": _member, "scan": _scan}
     try:
-        return handlers[args.command](args)
-    except (OSError, ValueError) as exc:
-        print(f"safejoin: error: {exc}", file=sys.stderr)
+        code = handlers[args.command](args)
+        sys.stdout.flush()
+    except KeyboardInterrupt:
+        return 130
+    except BrokenPipeError:
+        # The reader went away (``safejoin scan x | head``): nothing left to say to it.
+        _silence_stdout()
         return 1
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, OSError) and _stdout_is_gone():
+            # Windows reports a closed pipe as EINVAL on some versions, not EPIPE.
+            _silence_stdout()
+            return 1
+        # Messages of this package are already short; anything else is cut.
+        message = str(exc) if isinstance(exc, ValueError) else brief(exc)
+        print(f"safejoin: error: {message}", file=sys.stderr)
+        return 1
+    return code
+
+
+def _stdout_is_gone() -> bool:
+    try:
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        return True
+    return False
+
+
+def _silence_stdout() -> None:
+    """Point stdout at devnull so the interpreter's final flush does not fail again."""
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        os.close(devnull)
+    except (OSError, ValueError):
+        pass
 
 
 if __name__ == "__main__":

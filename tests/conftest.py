@@ -8,13 +8,17 @@ them skip with the reason when the OS refuses (Windows without Developer Mode).
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 
-from safejoin._paths import canonical
+from safejoin._inside import canonical
 
 
 def can_symlink(where: Path) -> bool:
@@ -123,3 +127,55 @@ def need_symlinks(tree: Tree) -> None:
 def need_junctions(tree: Tree) -> None:
     if not tree.junctions:
         pytest.skip("junctions exist only on Windows")
+
+
+@contextmanager
+def pipe_server(address: str) -> Iterator[list[int]]:
+    """A real named pipe server that counts every client that connects to it."""
+    from multiprocessing.connection import Client, Listener
+
+    count, stop = [0], threading.Event()
+    with Listener(address, family="AF_PIPE") as listener:
+
+        def serve() -> None:
+            while True:
+                listener.accept().close()
+                if stop.is_set():
+                    return
+                count[0] += 1
+
+        server = threading.Thread(target=serve, daemon=True)
+        server.start()
+        yield count
+        stop.set()
+        Client(address, family="AF_PIPE").close()
+        server.join(timeout=10)
+
+
+def _free_drive() -> str | None:
+    import ctypes
+
+    used = ctypes.windll.kernel32.GetLogicalDrives()
+    for letter in "ZYXWVUTSRQPONMLKJIHG":
+        if not used & (1 << (ord(letter) - ord("A"))):
+            return letter + ":"
+    return None
+
+
+@contextmanager
+def drive_for(target: str, *, network: bool = False) -> Iterator[str]:
+    """Map a free drive letter to ``target`` (``subst``, or ``net use`` for a share)."""
+    drive = _free_drive()
+    if drive is None:
+        pytest.skip("no free drive letter")
+    if network:
+        add = ["net", "use", drive, target, "/persistent:no"]
+        remove = ["net", "use", drive, "/delete", "/y"]
+    else:
+        add, remove = ["subst", drive, target], ["subst", drive, "/D"]
+    if subprocess.run(add, capture_output=True, check=False).returncode != 0:
+        pytest.skip(f"{add[0]} could not map a drive here")
+    try:
+        yield drive
+    finally:
+        subprocess.run(remove, capture_output=True, check=False)

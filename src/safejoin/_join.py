@@ -8,16 +8,11 @@ from pathlib import Path
 from typing import Literal, Union
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
-from ._paths import (
-    absolute,
-    contains,
-    first_link_as_written,
-    first_link_below,
-    relative_inside,
-    resolved,
-)
+from ._inside import contains, resolved_inside
+from ._paths import absolute, first_link_as_written, first_link_below, resolved
 from ._prescreen import prescreen
-from ._rules import check_part, plain_text, split_components, windows_rules_default
+from ._rules import check_part, inner_drive, plain_text, split_components, windows_rules_default
+from ._text import quoted
 
 StrPath = Union[str, "os.PathLike[str]"]
 SymlinkPolicy = Literal["allow_inside", "deny"]
@@ -29,7 +24,7 @@ _DEVICE_PREFIX = "\\\\.\\"
 def _base_path(base: StrPath) -> Path:
     text = plain_text(base, "base")
     if "\x00" in text:
-        raise InvalidPartError(f"base {text!r} holds a NUL byte")
+        raise InvalidPartError(f"base {quoted(text)} holds a NUL byte")
     return Path(text)
 
 
@@ -42,7 +37,9 @@ def _check_depth(texts: list[str], windows: bool) -> None:
                 continue
             depth = depth - 1 if component == ".." else depth + 1
             if depth < 0:
-                raise TraversalError(f"untrusted part {text!r} climbs above the base", part=text)
+                raise TraversalError(
+                    f"untrusted part {quoted(text)} climbs above the base", part=text
+                )
 
 
 def _settle(base: Path, safe_base: Path, path: Path, resolve: bool) -> Path:
@@ -53,16 +50,20 @@ def _settle(base: Path, safe_base: Path, path: Path, resolve: bool) -> Path:
     """
     lexical = absolute(path)
     if not contains(absolute(base), lexical):
-        raise TraversalError(f"joined path {lexical} escapes base {absolute(base)}")
+        raise TraversalError(f"joined path {quoted(lexical)} escapes base {quoted(absolute(base))}")
     if resolve and sys.platform == "win32":
-        prescreen(base, safe_base, relative_inside(absolute(base), lexical) or (), None)
+        prescreen(base, safe_base, lexical, None)
     settled = resolved(path) if resolve else lexical
-    if not contains(safe_base, settled):
-        raise TraversalError(f"joined path {settled} escapes base {safe_base}")
+    if resolve:
+        inside = resolved_inside(safe_base, settled) is not None
+    else:
+        inside = contains(safe_base, settled)
+    if not inside:
+        raise TraversalError(f"joined path {quoted(settled)} escapes base {quoted(safe_base)}")
     if resolve:
         left = first_link_below(safe_base, settled)
         if left is not None:
-            raise SymlinkError(f"link {left} could not be resolved (a loop or an error)")
+            raise SymlinkError(f"link {quoted(left)} could not be resolved (a loop or an error)")
     return settled
 
 
@@ -103,9 +104,19 @@ def safe_join(
     Raises ``AbsolutePartError``, ``TraversalError``, ``InvalidPartError`` or
     ``SymlinkError``, all subclasses of ``UnsafePathError``, naming the offending part.
     The result is only as fresh as the call: see ``safe_open`` for race-free opening.
+
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as base:
+    ...     path = safe_join(base, "images", "cat.png")
+    ...     path.relative_to(Path(base).resolve()).as_posix()
+    'images/cat.png'
+    >>> safe_join("base", "images", "../../etc/passwd", resolve=False)
+    Traceback (most recent call last):
+    ...
+    safejoin.TraversalError: untrusted part '../../etc/passwd' climbs above the base
     """
     if symlinks not in _POLICIES:
-        raise ValueError(f"symlinks must be one of {_POLICIES}, not {symlinks!r}")
+        raise ValueError(f"symlinks must be one of {_POLICIES}, not {quoted(symlinks)}")
     base_path = _base_path(base)
     windows = windows_rules_default(windows_rules)
     texts = [plain_text(part, "parts") for part in parts]
@@ -126,12 +137,11 @@ def safe_join(
 
 def _deny_links(base: Path, texts: list[str]) -> None:
     """Refuse any existing link met while walking the parts as written, ``..`` included."""
-    names: list[str] = []
-    for text in texts:
-        names += split_components(text, False)
-        link = first_link_as_written(absolute(base), names, text)
-        if link is not None:
-            raise SymlinkError(f"link {link} is refused by symlinks='deny'", part=text)
+    steps = [(name, text) for text in texts for name in split_components(text, False)]
+    found = first_link_as_written(absolute(base), steps)
+    if found is not None:
+        link, text = found
+        raise SymlinkError(f"link {quoted(link)} is refused by symlinks='deny'", part=text)
 
 
 def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
@@ -139,11 +149,21 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
 
     With ``resolve=True`` symlinks and junctions are followed first, and a target
     that cannot be fully resolved (a loop, an unreadable component) is reported as
-    outside. With ``resolve=False`` the comparison is lexical and never touches the
-    filesystem. A NUL byte in either path makes the answer ``False``.
+    outside. On Windows each link is read before anything is resolved, so a link to a
+    device or to a share other than the base's is outside without being opened.
+    With ``resolve=False`` the comparison is lexical and never touches the
+    filesystem. A NUL byte in either path makes the answer ``False``, and so on Windows
+    does a target with a drive after its start (``base\\..\\C:\\x``), in both modes.
+
+    >>> is_within("/srv/data", "/srv/data/a/../b", resolve=False)
+    True
+    >>> is_within("/srv/data", "/srv/data/../other", resolve=False)
+    False
     """
     base_text, target_text = plain_text(base, "base"), plain_text(target, "target")
     if "\x00" in base_text or "\x00" in target_text:
+        return False
+    if sys.platform == "win32" and inner_drive(target_text):
         return False
     lexical = absolute(Path(target_text))
     if not resolve:
@@ -152,11 +172,10 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
         return False
     try:
         safe_base = resolved(Path(base_text))
-        names = relative_inside(absolute(Path(base_text)), lexical)
-        if sys.platform == "win32" and names is not None:
-            prescreen(Path(base_text), safe_base, names, None)
+        if sys.platform == "win32":
+            prescreen(Path(base_text), safe_base, lexical, None)
         safe_target = resolved(Path(target_text))
-        if not contains(safe_base, safe_target):
+        if resolved_inside(safe_base, safe_target) is None:
             return False
         return first_link_below(safe_base, safe_target) is None
     except (SymlinkError, TraversalError, InvalidPartError):

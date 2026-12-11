@@ -6,12 +6,16 @@ import lzma
 import os
 import stat
 import tarfile
+import unicodedata
 import zipfile
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import IO
 
 from ._archive import link_target_parts, member_parts
+from ._archivefile import open_regular
 from ._errors import UnsafePathError
+from ._text import brief, quoted
 
 _ZIP_LINK_LIMIT = 4096
 _READ_ERRORS = (
@@ -22,6 +26,8 @@ _READ_ERRORS = (
     RuntimeError,
     zlib.error,
     lzma.LZMAError,
+    # A damaged directory can make zipfile seek to a negative offset (EINVAL).
+    OSError,
 )
 
 
@@ -34,9 +40,9 @@ class _Entry:
     problem: str | None = None
 
 
-def _zip_entries(path: str) -> list[_Entry]:
+def _zip_entries(handle: IO[bytes]) -> list[_Entry]:
     entries: list[_Entry] = []
-    with zipfile.ZipFile(path) as archive:
+    with zipfile.ZipFile(handle) as archive:
         for info in archive.infolist():
             entry = _Entry(info.filename)
             try:
@@ -49,14 +55,21 @@ def _zip_entries(path: str) -> list[_Entry]:
                             raise zipfile.BadZipFile("oversized symlink target")
                         entry.target = raw.decode("utf-8", "surrogateescape")
             except _READ_ERRORS as exc:
-                entry.problem = f"cannot verify member: {exc}"
+                entry.problem = f"cannot verify member: {brief(exc)}"
             entries.append(entry)
     return entries
 
 
-def _tar_entries(path: str) -> list[_Entry]:
+def _open_tar(handle: IO[bytes], text: str) -> tarfile.TarFile:
+    try:
+        return tarfile.open(fileobj=handle, mode="r:*")
+    except tarfile.TarError as exc:
+        raise ValueError(f"cannot read {quoted(text)}: not a zip or tar archive") from exc
+
+
+def _tar_entries(handle: IO[bytes], text: str) -> list[_Entry]:
     entries: list[_Entry] = []
-    with tarfile.open(path, mode="r:*") as archive:
+    with _open_tar(handle, text) as archive:
         for info in archive.getmembers():
             link = info.linkname if (info.issym() or info.islnk()) else None
             special = info.ischr() or info.isblk() or info.isfifo()
@@ -64,17 +77,48 @@ def _tar_entries(path: str) -> list[_Entry]:
     return entries
 
 
-def _through_link(pieces: tuple[str, ...], links: set[tuple[str, ...]]) -> bool:
-    return any(pieces[:size] in links for size in range(1, len(pieces)))
+def _key(piece: str) -> str:
+    """Fold a name the way the most forgiving filesystem would match it.
+
+    Windows and macOS ignore case and macOS ignores normalisation, so ``A`` and ``a``
+    may be one directory once extracted. Folding too much only reports more chains.
+    """
+    return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", piece).casefold())
 
 
-def _check(entry: _Entry, links: set[tuple[str, ...]]) -> str | None:
+@dataclass
+class _Links:
+    """Symlink member paths as a tree, so a prefix lookup is linear in the path length."""
+
+    children: dict[str, _Links] = field(default_factory=dict)
+    is_link: bool = False
+
+    def add(self, pieces: tuple[str, ...]) -> None:
+        node = self
+        for piece in pieces:
+            node = node.children.setdefault(_key(piece), _Links())
+        node.is_link = True
+
+    def passes_through(self, pieces: tuple[str, ...]) -> bool:
+        """True when a proper prefix of ``pieces`` is a symlink member."""
+        node = self
+        for piece in pieces[:-1]:
+            child = node.children.get(_key(piece))
+            if child is None:
+                return False
+            if child.is_link:
+                return True
+            node = child
+        return False
+
+
+def _check(entry: _Entry, links: _Links) -> str | None:
     if entry.problem is not None:
         return entry.problem
     pieces = member_parts(entry.name)
     if entry.special:
         return "device or FIFO member"
-    if _through_link(pieces, links):
+    if links.passes_through(pieces):
         return "its path passes through an earlier symlink member"
     if entry.target is None:
         return None
@@ -83,7 +127,7 @@ def _check(entry: _Entry, links: set[tuple[str, ...]]) -> str | None:
         links.add(pieces)
         if not landing:
             return "symlink to the archive root"
-    if _through_link((*landing, ""), links):
+    if links.passes_through((*landing, "")):
         return "its link target passes through an earlier symlink member"
     return None
 
@@ -94,16 +138,26 @@ def scan_archive(path: str | os.PathLike[str]) -> tuple[int, list[str]]:
     Member names go through ``member_parts`` and link targets through
     ``link_target_parts``. Also reported: device and FIFO members (PEP 706's ``data``
     filter refuses them), symlinks to the archive root, members or link targets whose
-    path passes through an earlier symlink member, and zip members whose local header
-    does not match the central directory. Nothing is extracted or written. Raises
-    ``ValueError`` when the file is not a readable zip or tar archive.
+    path passes through an earlier symlink member (names compared ignoring case and
+    normalisation, as an extracting filesystem may), and zip members whose local
+    header does not match the central directory. Nothing is extracted or written.
+    Raises ``ValueError`` when the file is not a regular file or not a readable zip
+    or tar archive. Only a regular file is opened: on Windows a pipe or device path is
+    refused from its spelling and a symlink or junction is refused, not followed.
     """
     text = os.fspath(path)
     try:
-        entries = _zip_entries(text) if zipfile.is_zipfile(text) else _tar_entries(text)
+        with open_regular(text) as handle:
+            if zipfile.is_zipfile(handle):
+                entries = _zip_entries(handle)
+            else:
+                handle.seek(0)
+                entries = _tar_entries(handle, text)
     except _READ_ERRORS as exc:
-        raise ValueError(f"cannot read {text!r} as a zip or tar archive: {exc}") from exc
-    links: set[tuple[str, ...]] = set()
+        raise ValueError(
+            f"cannot read {quoted(text)} as a zip or tar archive: {brief(exc)}"
+        ) from exc
+    links = _Links()
     problems: list[str] = []
     for entry in entries:
         try:
@@ -111,5 +165,5 @@ def scan_archive(path: str | os.PathLike[str]) -> tuple[int, list[str]]:
         except UnsafePathError as exc:
             problem = str(exc)
         if problem is not None:
-            problems.append(f"{entry.name!r}: {problem}")
+            problems.append(f"{quoted(entry.name)}: {problem}")
     return len(entries), problems
