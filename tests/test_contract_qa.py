@@ -134,8 +134,12 @@ def test_a_link_loop_below_the_member_is_refused(tree: Tree) -> None:
     need_symlinks(tree)
     os.symlink("l2", tree.base / "l1")
     os.symlink("l1", tree.base / "l2")
-    with pytest.raises(TraversalError, match="could not be fully resolved"):
+    # On 3.10 and 3.11 Path.resolve() itself raises on the loop; later it stops and leaves the
+    # link in place, and only the final link check catches it.
+    with pytest.raises((TraversalError, SymlinkError)) as caught:
         safe_link_target(tree.base, "m", "l1/x")
+    if isinstance(caught.value, TraversalError):
+        assert "could not be fully resolved" in str(caught.value)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the descriptor walk is POSIX only")
