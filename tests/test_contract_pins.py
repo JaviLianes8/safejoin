@@ -96,3 +96,35 @@ def test_a_link_to_an_unusable_name_outside_is_a_traversal(tmp_path: Path) -> No
         pytest.skip("this OS account may not create symlinks")
     with pytest.raises(TraversalError, match="outside base"):
         safe_join(base, "lnk", "f.txt")
+
+
+def test_the_scan_never_opens_a_device(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[object] = []
+    real_open = os.open
+
+    def spy(path: str, flags: int, *args: int, **kwargs: int | None) -> int:
+        opened.append(path)
+        return real_open(path, flags, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(os, "open", spy)
+    with pytest.raises(ValueError, match="not a regular file"):
+        scan_archive(os.devnull)
+    assert opened == []
+
+
+def test_the_scan_never_opens_what_is_not_a_regular_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On Windows opening a pipe or a device is itself the side effect: decide by stat first.
+    opened: list[str] = []
+    real_open = os.open
+
+    def recording(path: str, *args: int, **kwargs: int) -> int:
+        opened.append(str(path))
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", recording)
+    for target in (os.devnull, str(tmp_path)):
+        with pytest.raises(ValueError, match="not a regular file"):
+            scan_archive(target)
+    assert opened == []
