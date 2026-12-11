@@ -9,8 +9,9 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import pytest
 from conftest import Tree, need_junctions
 
-from safejoin import SymlinkError, is_within, safe_join
+from safejoin import SymlinkError, TraversalError, is_within, safe_join
 from safejoin._paths import canonical, relative_inside
+from safejoin._prescreen import _disk_path, prescreen
 
 
 def _stops_at_links(path: Path, part: str | None = None) -> Path:
@@ -73,3 +74,17 @@ def test_a_link_loop_is_refused_quickly(tree: Tree) -> None:
             safe_join(tree.base, "loop_a", "x")
     # The prescreen gives up after 40 hops; a much higher limit takes seconds here.
     assert time.perf_counter() - start < 2.0
+
+
+def test_device_link_targets_have_no_disk_path() -> None:
+    # os.readlink on Windows 11 reports these with the NT prefix, so both spellings count.
+    back = chr(92)
+    for prefix in (back * 2 + "." + back, back + "??" + back):
+        assert _disk_path(prefix + "pipe" + back + "x") is None
+        assert _disk_path(prefix + "GLOBALROOT" + back + "Device" + back + "Null") is None
+    assert _disk_path(back * 2 + "?" + back + "C:" + back + "x") == "C:" + back + "x"
+
+
+def test_the_prescreen_never_climbs_above_its_root(tmp_path: Path) -> None:
+    with pytest.raises(TraversalError):
+        prescreen(tmp_path, tmp_path, ("..", "x"), "p")
