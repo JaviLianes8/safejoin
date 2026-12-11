@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
@@ -61,3 +62,14 @@ def test_extended_length_prefixes_compare_equal_to_plain_paths() -> None:
     assert relative_inside(PureWindowsPath("C:/data"), drive) == ("x",)
     device = PureWindowsPath("//?/GLOBALROOT/x")
     assert canonical(device) == device
+
+
+def test_a_link_loop_is_refused_quickly(tree: Tree) -> None:
+    if not tree.symlinks:
+        pytest.skip("this OS account may not create symlinks")
+    start = time.perf_counter()
+    for _ in range(20):
+        with pytest.raises(SymlinkError):
+            safe_join(tree.base, "loop_a", "x")
+    # The prescreen gives up after 40 hops; a much higher limit takes seconds here.
+    assert time.perf_counter() - start < 2.0
