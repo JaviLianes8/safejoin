@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import IO, Any, overload
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
+from ._inside import canonical, relative_inside
 from ._join import StrPath, SymlinkPolicy, safe_join
 from ._modes import OpenBinaryMode, OpenTextMode, check_text_args, open_flags
-from ._paths import canonical, relative_inside, resolved
+from ._paths import resolved
 from ._rules import plain_text
 from ._text import quoted
 
@@ -33,11 +34,11 @@ if sys.platform == "win32":
         fd = os.open(path, flags | os.O_NOINHERIT | os.O_BINARY, perms)
         try:
             final = Path(final_path(fd))
-            if relative_inside(safe_base, final) is None:
+            if relative_inside(safe_base, final, on_disk=True) is None:
                 raise TraversalError(
                     f"opened file {quoted(final)} is outside base {quoted(safe_base)}", part=part
                 )
-            same = os.path.normcase(canonical(final)) == os.path.normcase(canonical(path))
+            same = canonical(final) == canonical(path)
             if policy == "deny" and not same:
                 raise SymlinkError(f"{quoted(path)} was reached through a link", part=part)
             _require_regular(fd, path, part)
@@ -68,7 +69,7 @@ else:
     def _platform_open(
         safe_base: Path, path: Path, flags: int, perms: int, policy: str, part: str | None
     ) -> int:
-        names = relative_inside(safe_base, path) or ()
+        names = relative_inside(safe_base, path, on_disk=True) or ()
         walk = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
         fd = os.open(safe_base, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
@@ -154,18 +155,16 @@ def safe_open(
     * on POSIX the file is opened by walking from a descriptor of the resolved base
       with ``O_NOFOLLOW`` on every component, so a symlink planted after the check
       makes the call fail with ``SymlinkError`` instead of escaping;
-    * on Windows the file is opened and the OS is asked for the final path of the
-      handle; a handle outside the base is closed and refused. Truncation for ``"w"``
-      happens only after that check. An attacker who swaps a junction in between the
-      check and the open can still make the open itself reach the junction's target
-      (leave an empty file there, or connect to a named pipe) before it is refused;
-      no content outside the base is read, written or truncated through it.
+    * on Windows the file is opened, the OS is asked for the final path of the handle,
+      and a handle outside the base is closed and refused before ``"w"`` truncates. A
+      junction swapped in between check and open can still make the open itself reach
+      its target (an empty file, a pipe connection); no content there is read or written.
 
-    Only regular files are opened, so a FIFO or device planted in the base is refused
-    with ``InvalidPartError``. Write modes refuse a file with more than one hard link,
-    because its other names may live outside the base; reads through a hard link are
-    not detected. Missing parent directories are not created. ``mode``
-    accepts ``r``, ``w``, ``a`` or ``x`` with optional ``+`` and ``b`` or ``t``.
+    Only regular files are opened (``InvalidPartError`` for a FIFO or device). Write
+    modes refuse a file with other hard links, whose names may be outside; reads
+    through a hard link are not detected. Parent directories are not created: the OS
+    error of the open itself (``FileNotFoundError``) propagates as from ``open()``.
+    ``mode`` accepts ``r``, ``w``, ``a`` or ``x`` with optional ``+`` and ``b`` or ``t``.
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as base:
@@ -183,11 +182,7 @@ def safe_open(
     path = safe_join(base_text, *texts, symlinks=symlinks, windows_rules=windows_rules)
     part = texts[-1] if texts else None
     safe_base = resolved(Path(base_text))
-    if not relative_inside(safe_base, path):
-        raise InvalidPartError(
-            f"{quoted(path)} is the base directory itself, not a file", part=part
-        )
-    if path.is_dir():
+    if not relative_inside(safe_base, path, on_disk=True) or path.is_dir():
         raise InvalidPartError(f"{quoted(path)} is a directory, not a file", part=part)
     fd = _platform_open(safe_base, path, flags, permissions, symlinks, part)
     try:

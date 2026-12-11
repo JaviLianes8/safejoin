@@ -8,14 +8,8 @@ from pathlib import Path
 from typing import Literal, Union
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
-from ._paths import (
-    absolute,
-    contains,
-    first_link_as_written,
-    first_link_below,
-    relative_inside,
-    resolved,
-)
+from ._inside import contains, relative_inside
+from ._paths import absolute, first_link_as_written, first_link_below, resolved
 from ._prescreen import prescreen
 from ._rules import check_part, plain_text, split_components, windows_rules_default
 from ._text import quoted
@@ -60,7 +54,7 @@ def _settle(base: Path, safe_base: Path, path: Path, resolve: bool) -> Path:
     if resolve and sys.platform == "win32":
         prescreen(base, safe_base, relative_inside(absolute(base), lexical) or (), None)
     settled = resolved(path) if resolve else lexical
-    if not contains(safe_base, settled):
+    if not contains(safe_base, settled, on_disk=resolve):
         raise TraversalError(f"joined path {quoted(settled)} escapes base {quoted(safe_base)}")
     if resolve:
         left = first_link_below(safe_base, settled)
@@ -173,7 +167,7 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
         if sys.platform == "win32" and names is not None:
             prescreen(Path(base_text), safe_base, names, None)
         safe_target = resolved(Path(target_text))
-        if not contains(safe_base, safe_target):
+        if not contains(safe_base, safe_target, on_disk=True):
             return False
         return first_link_below(safe_base, safe_target) is None
     except (SymlinkError, TraversalError, InvalidPartError):

@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from ._errors import AbsolutePartError, InvalidPartError, TraversalError
+from ._inside import contains
 from ._join import StrPath, SymlinkPolicy, safe_join
-from ._paths import contains, first_link_below, resolved
+from ._paths import first_link_below, resolved
 from ._rules import check_part, is_rooted, plain_text
 from ._text import quoted, type_name
 
@@ -144,7 +145,7 @@ def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool
     else:
         start = safe_join(base_text, *member[:-1], windows_rules=True)
     landing = resolved(start / target.replace("\\", "/"), target)
-    if not contains(safe_base, landing):
+    if not contains(safe_base, landing, on_disk=True):
         raise TraversalError(
             f"link target {quoted(target)} lands at {quoted(landing)}, outside base", part=target
         )

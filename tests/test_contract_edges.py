@@ -14,7 +14,7 @@ from conftest import Tree, need_junctions, need_symlinks
 
 from safejoin import SymlinkError, TraversalError, is_within, safe_join
 from safejoin._archive import safe_link_target
-from safejoin._paths import canonical, relative_inside
+from safejoin._inside import canonical, relative_inside
 from safejoin._prescreen import _disk_path, prescreen
 from safejoin._scan import scan_archive
 

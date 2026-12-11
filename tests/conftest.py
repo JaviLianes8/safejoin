@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from safejoin._paths import canonical
+from safejoin._inside import canonical
 
 
 def can_symlink(where: Path) -> bool:

@@ -17,7 +17,7 @@ from conftest import Tree, assert_lands_inside
 from hostile import PAYLOADS, PREFIXES, SUFFIXES
 
 from safejoin import UnsafePathError, is_within, safe_join
-from safejoin._paths import contains
+from safejoin._inside import contains
 
 MODES = [(True, "allow_inside"), (True, "deny"), (False, "allow_inside"), (False, "deny")]
 WINDOWS = [None, True]
