@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import sys
 import time
 from pathlib import Path
 
@@ -68,3 +69,16 @@ def test_a_long_missing_tail_costs_linear_time(tmp_path: Path) -> None:
     assert _timed(lambda: safe_join(tmp_path, *(["a"] * 4000), symlinks="deny")) < 1.0
     assert _timed(lambda: is_within(tmp_path, tmp_path / long_part)) < 1.0
     assert _timed(lambda: safe_join(tmp_path, *(["a"] * 4000), resolve=False)) < 1.0
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Win32 drops trailing dots and spaces")
+def test_a_missing_name_resolves_to_where_windows_stores_it(tmp_path: Path) -> None:
+    (tmp_path / "sub").mkdir()
+    for written in ["x.", "y ", "z. ", "sub/w."]:
+        path = tmp_path / written
+        predicted = _resolve(path)
+        with open(path, "x"):
+            pass
+        stored = [entry for entry in predicted.parent.iterdir() if entry.is_file()]
+        assert stored == [predicted], written
+        stored[0].unlink()
