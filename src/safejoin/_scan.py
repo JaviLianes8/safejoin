@@ -23,6 +23,8 @@ _READ_ERRORS = (
     RuntimeError,
     zlib.error,
     lzma.LZMAError,
+    # A damaged directory can make zipfile seek to a negative offset (EINVAL).
+    OSError,
 )
 
 

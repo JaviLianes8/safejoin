@@ -32,6 +32,9 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
   parts, the Windows link prescreen and `safejoin scan` on deep member names are now
   linear, and on Windows a path whose tail does not exist is resolved without the
   quadratic cost of `Path.resolve()` (seconds to milliseconds on 4,000 components).
+- `safejoin scan` on a damaged zip whose directory points before the start of the
+  file reported a raw `OSError`; it now reports the archive as unreadable (or the
+  member as unverifiable), found by the new archive fuzz test.
 
 ### Added
 
