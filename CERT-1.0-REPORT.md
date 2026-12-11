@@ -8,33 +8,34 @@ Progress:
 - [x] Contract, oracle, fuzz and author mutation round (items 6, 9, 18)
 - [x] Docs: README, GUIDE, CHANGELOG (items 11, 12)
 - [x] Packaging, e2e and upgrade from PyPI 0.2.0 (items 8, 10, 13, 14)
-- [x] Gates (item 15)
-- [ ] Independent reviewer and five QA lenses (items 16, 19): pending, run by the maintainer
-- [ ] PR and trace guard (item 17): PR open, review pending; merge and PyPI publish left to the maintainer
+- [x] Five QA lenses, round 1 at d06c0dd: every finding fixed with a contract (item 19, re-verification pending)
+- [x] Gates, matrix and mutation round on the fixed head (items 10, 15, 18)
+- [ ] Independent reviewer (item 16): pending
+- [ ] PR and trace guard (item 17): PR #3 open; merge and PyPI publish left to the maintainer
 
-## Scorecard (at the head of the PR)
+## Scorecard (at the head of PR #3, code at c5132a4)
 
 | # | Item | Verdict | Evidence |
 | --- | --- | --- | --- |
-| 1 | API reviewed for stability | PASS | Same fifteen names as 0.2.0, same parameters, defaults, error classes and `reason` tags, same four commands; every behaviour change in CHANGELOG 1.0.0 and the guide's "Upgrading from 0.2" section |
-| 2 | `__all__` exact | PASS | `test_contract` pins `__all__`; `test_docs` checks every public name has an example |
-| 3 | Docstrings with runnable examples | PASS | `>>>` examples on every public function, error class, `RESERVED_NAMES` and `SymlinkPolicy`; module doctests, README and GUIDE `pycon` blocks and `$ safejoin` transcripts run in `test_docs` |
-| 4 | Typed end to end | PASS | `mypy --strict src tests` clean; `py.typed` shipped; `safe_open` overloads give `IO[str]`, `IO[bytes]` or `IO[Any]` by mode, checked by `reveal_type` in a strict external consumer on 3.10.19 and 3.14.2 |
-| 5 | Typed, documented, safe errors | PASS | errors table in GUIDE; messages quote at most 60 characters of any input (`test_messages`, 23 hostile calls, every message under 300 characters); `.part` keeps the whole input; errors pickle and report module `safejoin`; raw `ValueError`/`OSError`/`LookupError` no longer escape |
-| 6 | Contract asserts the full promise | PASS | 409 tests (156 functions): promise per public name, OS captures, sources, `tarfile` oracle, fuzz, timing, edge contracts from the mutation round |
-| 7 | Real ground truth | PASS | OS captures on Windows 11 build 26300 and WSL2 Linux; Microsoft naming rules and PEP 706 fetched 2026-12-11 (manifest tracked); `tarfile.data_filter` as an independent oracle |
-| 8 | Real e2e incl. PyPI upgrade | PASS | wheel in clean venvs, suite run from the sdist with `src` removed against the installed package, CLI driven by subprocess, a real closed pipe; PyPI 0.2.0 upgraded in place, results match CHANGELOG |
-| 9 | Seeded fuzz, no crash, hang or blow-up | PASS | `test_fuzz` and `test_fuzz_hostile` (damaged zip/tar, 600 archives; 12,000 raw strings through the pure checks); five quadratic paths found and fixed, pinned by timing contracts |
-| 10 | Every interpreter on this PC | PASS | see "Interpreter matrix" |
-| 11 | README | PASS | problem, verified why, install, quick start, API table, refusals; absolute links tested; `twine check --strict` PASSED |
-| 12 | CHANGELOG dated 1.0.0 | PASS | `## [1.0.0] - 2026-12-11`; 0.2.0 dated with its real PyPI upload, 2026-11-02 |
-| 13 | pyproject | PASS | 1.0.0, Production/Stable, OS Independent, 3.10 to 3.14, MIT, Homepage/Source/Issues/Changelog, keywords, no dependencies (contract-tested) |
-| 14 | sdist and wheel contents | PASS | wheel: thirteen modules, `py.typed`, LICENSE; sdist: src, tests, OS captures, sources manifest only (no third-party text), the two capture scripts, docs |
-| 15 | Gates exit 0 alone | PASS | see "Gates" |
-| 16 | Independent reviewer | pending | run by the maintainer |
-| 17 | PR, trace guard | pending | PR open from `release/1.0.0`; merge and PyPI publish left to the maintainer |
-| 18 | Mutation round | PASS | 50 author mutations; 10 survivors and 1 hang, each closed by a new contract (one is equivalent on Windows and killed on Linux), see below |
-| 19 | Five QA lenses | pending | run by the maintainer |
+| 1 | API reviewed for stability | PASS | Same fifteen names as 0.2.0, same parameters, defaults, error classes and `reason` tags, same four commands; `--version` and `python -m safejoin` added; every behaviour change in CHANGELOG 1.0.0 and the guide's "Upgrading from 0.2" |
+| 2 | `__all__` exact | PASS | `test_contract` pins `__all__`; `test_the_package_exposes_only_its_public_names` pins `dir(safejoin)` |
+| 3 | Docstrings with runnable examples | PASS | `>>>` examples on every public function, error class, `RESERVED_NAMES` and `SymlinkPolicy`; README and GUIDE `pycon` blocks and `$ safejoin` transcripts run in `test_docs` |
+| 4 | Typed end to end | PASS | `mypy --strict src tests` clean on Windows and Linux platforms; `py.typed` shipped; `test_typing` runs mypy on a strict consumer and pins `IO[str]`, `IO[bytes]`, `IO[Any]` by mode |
+| 5 | Typed, documented, safe errors | PASS | errors table in GUIDE, now including the `OSError` of the open itself; messages quote at most 60 characters of any input, and `scan` keeps foreign error text to one line of 60 (`test_foreign_error_text_is_one_short_line`) |
+| 6 | Contract asserts the full promise | PASS | 427 passed, 10 skipped in a clean clone: promise per public name, the three escapes, OS captures, sources, `tarfile` oracle, fuzz, timing, edge and layer contracts |
+| 7 | Real ground truth | PASS | OS captures on Windows 11 build 26300 and WSL2 Linux; Microsoft naming rules and PEP 706 fetched 2026-12-11 (manifest tracked); `tarfile.data_filter` oracle; escapes reproduced on real NTFS (junctions, a Kelvin-sign sibling, a case-sensitive folder, alternate streams) |
+| 8 | Real e2e incl. PyPI upgrade | PASS | wheel in clean venvs, suite from the sdist with `src` removed, CLI by subprocess; PyPI 0.2.0 upgraded in place on every interpreter, see "Interpreter matrix" |
+| 9 | Seeded fuzz, no crash, hang or blow-up | PASS | `test_fuzz`, `test_fuzz_hostile`, timing contracts; lens c: linear scaling, 54k hostile paths, races without escape |
+| 10 | Every interpreter on this PC | PASS | 3.10.19, 3.11.9, 3.12.12, 3.13.2, 3.13.17, 3.14.2, 3.14.2t and WSL 3.14.4 at c5132a4, wheel e2e and PyPI 0.2.0 upgrade on each, see "Interpreter matrix" |
+| 11 | README | PASS | `twine check --strict` PASSED at c5132a4; absolute links tested; guarantees restated after the fixes |
+| 12 | CHANGELOG dated 1.0.0 | PASS | `## [1.0.0] - 2026-12-11` with a Security section for the three escapes |
+| 13 | pyproject | PASS | 1.0.0, Production/Stable, 3.10 to 3.14, MIT, Homepage/Source/Issues/Changelog, keywords, no dependencies (contract-tested) |
+| 14 | sdist and wheel contents | PASS | wheel: fifteen modules, `py.typed`, LICENSE; sdist: 54 entries, src, tests, OS captures, sources manifest only, the two capture scripts, docs |
+| 15 | Gates exit 0 alone | PASS | at c5132a4: `ruff format --check .`, `ruff check .`, `mypy --strict src tests`, `pytest` (427 passed, 10 skipped), see "Gates" |
+| 16 | Independent reviewer | pending | |
+| 17 | PR, trace guard | pending | PR #3 open from `release/1.0.0`; merge and PyPI publish left to the maintainer |
+| 18 | Mutation round | PASS | author round: 50 mutations, all closed; fix round: 19 mutations (lens e survivors and every escape fix undone), all killed, see below |
+| 19 | Five QA lenses | pending | round 1 at d06c0dd: a FAIL, b FAIL, c FAIL, d PASS, e FAIL (49/51); all findings fixed below; re-verification by the lenses pending |
 
 ## Baseline on 0.2.0 (e0fbabe, before any change)
 
@@ -86,86 +87,137 @@ No public name, parameter or default changed. Changes, all in CHANGELOG 1.0.0:
   Windows a missing tail is resolved without `Path.resolve()`'s quadratic walk.
 - `scan` reports a damaged zip as unreadable instead of leaking `OSError` (found by fuzz).
 
-## Author mutation round (item 18)
+## QA round 1 (lenses a to e, d06c0dd) and fixes (item 19)
 
-50 hand-written mutations over every module (`_rules` R1-R9, `_join` J1-J6, `_paths` P1-P7,
-`_prescreen` S1-S3, `_open` O1-O5, `_modes` D1-D3, `_archive` A1-A5, `_scan` C1-C4, `_text`
-T1-T2, `_cli` L1-L4, `_errors` E1-E2). Each copy ran the full suite with `-x` on Windows,
-Python 3.13.2.
+Each finding has a contract. "Old" is the contract run against d06c0dd (Windows 3.13.2 and
+WSL 3.14.4), "new" the same contract at c5132a4.
 
-| Result | Mutations |
-| --- | --- |
-| Killed by the existing suite | 39 |
-| Hung (S1, loop limit raised) | 1: now killed by `test_a_link_loop_is_refused_quickly` |
-| Survived, closed by a new contract | 9 |
-| Survived on Windows, equivalent there | 1 (O5) |
+### Escapes (all on Windows)
 
-| Survivor | Mutation | Contract that kills it now |
-| --- | --- | --- |
-| J4 | ignore a link left after resolution | `test_contract_edges::test_a_resolution_that_leaves_a_link_behind_is_refused` |
-| P1 | keep a leftover `..` as inside | `test_a_leftover_climb_counts_as_outside` |
-| P2 | case-sensitive compare on Windows | `test_containment_ignores_case_on_windows_paths_only` |
-| P3 | wrong `\\?\UNC\` prefix strip | `test_extended_length_prefixes_compare_equal_to_plain_paths` |
-| P7 | resolve the first missing component too | `test_resolve::test_a_missing_name_resolves_to_where_windows_stores_it` (checked against the file Windows creates) |
-| S2 | treat `\\.\` link targets as disk paths | `test_device_link_targets_have_no_disk_path` |
-| S3 | let the prescreen climb above its root | `test_the_prescreen_never_climbs_above_its_root` |
-| A5 | drop the landing check in `safe_link_target` | `test_a_link_target_that_lands_outside_says_where` |
-| C3 | raise the zip link size limit | `test_an_oversized_zip_link_target_is_not_trusted` |
-| O5 | accept any non-directory in `safe_open` | equivalent on Windows (device names are refused before open); killed on Linux by `test_open::test_a_planted_fifo_is_refused_without_blocking`, run with the mutation applied in WSL |
+| Finding | Root fix | Contract | Old | New |
+| --- | --- | --- | --- | --- |
+| F1 stream of a link (`jnc:evil` with `windows_rules=False`) wrote into the link target; `safe_open` left `out:x` behind | every walk below the base (`lstat_step`: deny walk, prescreen, final link check) checks a `name:stream` component on `name`; a link there is `SymlinkError` whatever `windows_rules` says, before anything is opened | `test_escapes::test_a_stream_of_a_junction_is_refused_without_windows_rules`, `test_safe_open_creates_nothing_through_a_stream_of_a_junction`, `test_a_stream_of_a_file_symlink_is_refused` | FAIL (accepted; `out:x` created) | PASS |
+| F2 case-variant symlink chain in `scan` gave (6, []) | link-chain trie keyed on NFKC + casefold | `test_escapes::test_a_link_chain_that_differs_only_in_case_is_reported` | FAIL (Windows and Linux) | PASS |
+| F3 junction to a sibling that differs only in case (`pak` vs `pa` + U+212A; `data` vs `DATA` in a case-sensitive folder) passed as inside | new `_inside.relative_inside(on_disk=True)`: exact match of the resolved base, otherwise inside only if `os.stat` says it is the same directory (only for casefold-equal spellings, so no other volume or share is touched); lexical mode compares ASCII letters only | `test_escapes::test_a_kelvin_sign_sibling_is_outside`, `test_a_case_sensitive_sibling_is_outside` (safe_join, safe_open read and write, safe_member_path, is_within resolved and lexical) | FAIL | PASS |
 
-Every new contract was re-run against its mutation and fails with it applied.
+Controls that pass on both: `test_a_stream_of_an_ordinary_file_stays_allowed_without_windows_rules`,
+`test_a_base_spelled_in_another_case_is_still_the_base`. Layer contracts added in the mutation
+round: `test_each_layer_refuses_the_escapes_on_its_own`, `test_only_a_case_variant_of_the_base_is_asked_to_the_os`.
+
+Upgrade probe (PyPI 0.2.0 then the 1.0.0 wheel in the same venv): the Kelvin-sign sibling went
+from accepted to `TraversalError`. 0.2.0 already refused the stream of a junction: F1 came in
+with the linear Windows resolver of this release round and is closed before release.
+
+### Other findings
+
+| Finding | Fix | Contract | Old | New |
+| --- | --- | --- | --- | --- |
+| A1 piped stdout escaped non-ASCII paths | stdout uses the file system encoding and error handler; stderr keeps `backslashreplace` | `test_contract_qa::test_piped_output_spells_the_path_as_the_os_does` | FAIL (`\u65e5\u672c/x`) | PASS (UTF-8 bytes) |
+| A2 docs promised more than the code | README, GUIDE (words, errors, checks, guarantees table, archives, upgrade notes), CHANGELOG restated | `test_docs` runs every example | n/a | PASS |
+| A3 GUIDE chain example `l/x` never flagged | example replaced by what `scan` reports; the guide says to refuse the whole archive on any problem | `test_scan::test_writing_through_a_symlinked_directory_is_reported`, `test_a_link_target_through_an_earlier_symlink_is_reported` | n/a | PASS |
+| A4 `scan` quoted foreign error text up to 120 characters, whole for a missing file | `brief` keeps one line of 60, OS errors reduced to their reason | `test_foreign_error_text_is_one_short_line`, `test_a_missing_archive_names_the_reason_not_the_os_text` | FAIL | PASS |
+| A5 a 300-character name: `SymlinkError` on Linux | `ENAMETOOLONG` maps to `InvalidPartError` | `test_a_name_too_long_for_the_os_is_an_invalid_part` | FAIL on Linux | PASS |
+| A6 raw `FileNotFoundError`, no `--version`, no `python -m`, `--help` wording, `annotations` in `dir()`, "1 members" | documented as the open's own `OSError`; `--version`; `__main__`; README wording; no `__future__` import in `__init__`; singular | `test_safe_open_raises_what_open_raises_for_a_missing_parent`, `test_the_command_has_a_version_and_runs_as_a_module`, `test_the_package_exposes_only_its_public_names`, `test_one_member_is_counted_in_the_singular` | FAIL (all but the first, a doc fix) | PASS |
+| D1 `scan LICENSE` gave two lines about gzip | a tar that does not open is "not a zip or tar archive", one line | `test_a_file_that_is_no_archive_is_one_plain_line[empty,text]` | FAIL | PASS |
+| D2 `scan` blocked on a FIFO | `stat` then non-blocking open and `fstat`: only a regular file is read | `test_a_fifo_is_refused_without_blocking`, `test_a_directory_or_device_is_refused_before_reading` | FAIL | PASS |
+| E1 `safe_link_target` loop check removable | contract with an in-base loop `l1` -> `l2` -> `l1` | `test_a_link_loop_below_the_member_is_refused` | PASS (code was right) | kills M1 |
+| E2 POSIX `_step` ENOTDIR swap branch | injected race: component vanishes mid-walk | `test_a_component_that_vanishes_mid_walk_is_a_link_error` | PASS (code was right) | kills M2 |
+| E3 `_require_regular` untested on Windows | direct contract on the `NUL` device descriptor; on Windows a device, pipe or directory is refused before the open, so the call is only reachable this way | `test_only_regular_files_pass_the_final_check` | PASS | kills M17 |
+| E4 `safe_open` typing not pinned | strict mypy run on a consumer with `reveal_type` | `test_typing::test_safe_open_is_typed_by_mode` | PASS | pins the overloads |
+
+## Mutation rounds (item 18)
+
+Author round (before QA): 50 hand-written mutations over every module, each with the full suite
+and `-x` on Windows 3.13.2: 39 killed, 1 hang and 9 survivors closed by contracts, 1 equivalent on
+Windows (O5) killed on Linux. Those contracts are still in the suite.
+
+Fix round, at the fixed head: each mutation applied alone, full suite with `-x`. Windows runs on
+Python 3.13.2 (two worktrees), POSIX runs in WSL2 Ubuntu Python 3.14.4.
+
+| # | Mutation | Where run | Killed by |
+| --- | --- | --- | --- |
+| M1 | lens e: `safe_link_target` loop check `if False` | Windows, WSL | `test_a_link_loop_below_the_member_is_refused` |
+| M2 | lens e: `_step` vanished component `is_link=False` | WSL | `test_a_component_that_vanishes_mid_walk_is_a_link_error` |
+| M3 | F3 undone: case variant accepted without `stat` | Windows | `test_a_kelvin_sign_sibling_is_outside` |
+| M4 | F3 undone: lexical compare by `lower()` | Windows | `test_a_kelvin_sign_sibling_is_outside` |
+| M5 | F3 undone: `on_disk` ignored | Windows | `test_a_case_sensitive_sibling_is_outside` |
+| M6 | F1 undone: no stream check | Windows | `test_a_stream_of_a_junction_is_refused_without_windows_rules` |
+| M7 | F1 undone: stream checked on the whole name | Windows | `test_a_stream_of_a_junction_is_refused_without_windows_rules` |
+| M8 | F1 undone in the prescreen only | Windows | `test_each_layer_refuses_the_escapes_on_its_own` (survived until this contract) |
+| M9 | F2 undone: chain names compared exactly | Windows, WSL | `test_a_link_chain_that_differs_only_in_case_is_reported` |
+| M10 | A1 undone: stdout `backslashreplace` | Windows | `test_piped_output_spells_the_path_as_the_os_does` |
+| M11 | A4 undone: foreign text cut at 120 | Windows | `test_foreign_error_text_is_one_short_line` |
+| M12 | D1 undone: tar open error passed through | Windows, WSL | `test_a_file_that_is_no_archive_is_one_plain_line[empty]` |
+| M13 | D2 undone: only directories refused | Windows, WSL | `test_a_directory_or_device_is_refused_before_reading` |
+| M14 | A5 undone: `ENAMETOOLONG` not mapped | WSL | `test_a_name_too_long_for_the_os_is_an_invalid_part` |
+| M15 | A6 undone: `__future__` import in `__init__` | Windows | `test_the_package_exposes_only_its_public_names` |
+| M16 | A6 undone: always "members" | Windows | `test_one_member_is_counted_in_the_singular` |
+| M17 | E3: `_require_regular` check `if False` | Windows, WSL | `test_only_regular_files_pass_the_final_check` |
+| M18 | F3: `stat` for any spelling, not only case variants | Windows | `test_only_a_case_variant_of_the_base_is_asked_to_the_os` (survived until this contract) |
+| M19 | F3 undone in `_settle` only (lexical compare) | Windows | `test_each_layer_refuses_the_escapes_on_its_own` (survived until the contract used a case-sensitive sibling) |
+
+All 19 killed. M8, M18 and M19 first survived because another layer refused the same input; each
+layer now has its own contract, and each was re-run against its mutation and killed.
 
 ## Packaging and end-to-end (items 8, 10, 14)
 
-- Build from a clean clone: `python -m build`, `twine check --strict` PASSED for wheel and sdist.
-- Upgrade: in one venv, PyPI 0.2.0 was installed, probed, upgraded in place to the 1.0.0 wheel
-  and probed again. Messages went from 50,042 to 96 characters, module `safejoin._errors` to
-  `safejoin`, bare `ValueError` to `InvalidPartError`, `LookupError` 5,018 to 102 characters,
-  deny with 300 parts 6.23 s to 0.01 s, 4,000-component tail 9.23 s to 0.02 s. Unchanged:
-  plain joins, escapes, member checks and `is_within` give the same results.
-- CLI e2e: `test_e2e_cli` installs the wheel in a fresh venv and drives `safejoin` by
-  subprocess (check, within, member, scan, exit codes, a junction or symlink out).
+- Built from a clean clone of GitHub at c5132a4 with `python -m build`; `twine check --strict`
+  PASSED for both. Wheel sha256 `e86eb92e...` (byte-identical to the build at f2ce45a; the later
+  commit touches tests only), sdist sha256 `726b290f...`.
+- Wheel: `__init__`, `__main__`, `_archive`, `_cli`, `_errors`, `_inside`, `_join`, `_modes`,
+  `_open`, `_paths`, `_prescreen`, `_rules`, `_scan`, `_text`, `_winfinal`, `py.typed`,
+  `licenses/LICENSE`, metadata and the `safejoin` entry point.
+- sdist (54 entries): `src`, `tests` with the OS captures and the sources `MANIFEST.json` only,
+  `scripts/capture_os_names.py`, `scripts/fetch_sources.py`, README, GUIDE, CHANGELOG,
+  CONTRIBUTING, LICENSE, pyproject, `.gitignore`. No third-party text, no scratch files.
 
 ### Interpreter matrix
 
-Wheel installed in a clean venv, suite run from the extracted sdist with `src` removed.
+At c5132a4. Per interpreter: the wheel in a clean venv, the suite run from the extracted sdist
+with `src` removed (the import is checked to come from `site-packages`, the CLI e2e installs the
+same wheel), then a second venv with PyPI 0.2.0 probed, upgraded in place to the wheel and probed
+again.
 
-Run at 7d78a64 (the head before this report).
+| Interpreter | Suite | Upgrade from PyPI 0.2.0 |
+| --- | --- | --- |
+| 3.10.19 (uv) | 425 passed, 12 skipped | as below |
+| 3.11.9 | 426 passed, 11 skipped | as below |
+| 3.12.12 (uv) | 426 passed, 11 skipped | as below |
+| 3.13.2 | 426 passed, 11 skipped | as below |
+| 3.13.17 | 426 passed, 11 skipped | as below |
+| 3.14.2 (uv) | 426 passed, 11 skipped | as below |
+| 3.14.2t (uv, GIL disabled) | 426 passed, 11 skipped | as below |
+| WSL2 Ubuntu, Linux 6.6.87.2, Python 3.14.4 | 413 passed, 24 skipped | 50,042 to 96 characters, `safejoin._errors` to `safejoin`, 300-character name `SymlinkError` to `InvalidPartError` |
 
-| Interpreter | Result |
-| --- | --- |
-| 3.10.19 (uv) | 400 passed, 9 skipped (one more: the pyproject contract needs `tomllib`) |
-| 3.11.9 | 401 passed, 8 skipped |
-| 3.12.12 (uv) | 401 passed, 8 skipped |
-| 3.13.2 | 401 passed, 8 skipped |
-| 3.13.17 | 401 passed, 8 skipped |
-| 3.14.2 (uv) | 401 passed, 8 skipped |
-| 3.14.2t (uv, GIL disabled) | 401 passed, 8 skipped |
-| WSL2 Ubuntu, Linux 6.6.87.2, Python 3.14.4 | 394 passed, 15 skipped; `mypy --strict src tests` clean; ruff clean |
+Upgrade on every Windows interpreter: messages 50,042 to 96 characters, error module
+`safejoin._errors` to `safejoin`, the junction to the Kelvin-sign sibling accepted to
+`TraversalError`. Unchanged: escapes, plain joins, member names, `is_within`, the stream of a
+junction (refused by both) and the 300-character name (`InvalidPartError` on both).
 
-The first run at d6c3973 failed the closed-pipe contract on 3.10, 3.11, 3.12 and 3.14:
-there Windows reports a write to a closed pipe as `EINVAL`, not `EPIPE`, and the command
-printed "Invalid argument" and exited 120 at shutdown. 7d78a64 treats an `OSError` with an
-unwritable stdout as a closed pipe; the run above is after that fix.
+The first matrix run, at f2ce45a, failed the new loop contract on 3.10 and 3.11: there
+`Path.resolve()` raises on the loop itself (`SymlinkError`) where later versions leave the link for
+the final check (`TraversalError`). c5132a4 accepts either; M1 is still killed on 3.13.2.
 
-Not runnable here: the uv 3.13t trampoline; 3.8 and 3.9 are below `requires-python`.
-Skips are platform-specific tests (POSIX-only or Windows-only) and the source tests, whose
-third-party copies are not shipped in the sdist.
+Skips: platform-only tests (POSIX on Windows, Windows on Linux), the four source tests whose
+third-party copies are not shipped, `test_typing` where mypy is not installed in the venv, and on
+3.10 the pyproject contract (no `tomllib`). Not runnable here: the uv 3.13t trampoline; 3.8 and
+3.9 are below `requires-python`.
 
 ## Gates (item 15)
 
-Each command run alone in the repository at 7d78a64, Windows, Python 3.13.2, ruff 0.17.0:
+Each command run alone in a clean clone at c5132a4, Windows, Python 3.13.2, ruff 0.17.0:
 
 | Command | Result |
 | --- | --- |
-| `ruff format --check .` | exit 0, 43 files already formatted |
+| `ruff format --check .` | exit 0, 48 files already formatted |
 | `ruff check .` | exit 0 |
-| `mypy --strict src` | exit 0, 13 source files |
-| `pytest` | exit 0, 405 passed, 4 skipped (77 s) |
+| `mypy --strict src tests` | exit 0, 40 source files (also clean with `--platform linux` and in WSL) |
+| `pytest` | exit 0, 427 passed, 10 skipped |
 
-The 4 skips: three POSIX-only tests (FIFO, open with `O_NOFOLLOW`, POSIX backslash and colon) and the corpus case for lexical mode without `deny`, which by design does not follow links.
+In the working copy, where the gitignored source copies exist, `pytest` gives 431 passed, 6 skipped.
 
-## Decisions for the maintainer
+## Pending
 
-- Items 16, 17 and 19: independent reviewer, PR merge and the five QA lenses are yours.
-- Nothing was uploaded to PyPI.
+- Item 16: independent reviewer.
+- Item 17: PR #3 merge and PyPI publish, by the maintainer.
+- Item 19: re-verification of the fixes by the five lenses.
