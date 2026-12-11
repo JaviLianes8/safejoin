@@ -12,10 +12,11 @@ Progress:
 - [x] Gates, matrix and mutation round on the fixed head (items 10, 15, 18)
 - [x] QA round 2 at 2600df6: B1, C1, A7, A8, E5 to E9 fixed with contracts; gates, matrix, item 14 and mutation round 2 on the final code (d0a106e)
 - [x] QA round 3 at 3835e23: C2, C3, B2 to B4, A9, A10, S1, C1j, B1b fixed with contracts; matrix and mutation round 3 on the final code (cc03ba8), gates and item 14 on e87cd7d (guide split into five documents)
+- [x] Final re-QA at 6d540ce (code cc03ba8): no escape, lenses c and d PASS; lens a (A11) and the four mutation survivors of lens e (Q2, Q3, Q4, Q13) closed by contracts at 4121315; gates at 4121315
 - [ ] Independent reviewer (item 16): pending
 - [ ] PR and trace guard (item 17): PR #3 open; merge and PyPI publish left to the maintainer
 
-## Scorecard (at the head of PR #3, code at cc03ba8, docs at e87cd7d)
+## Scorecard (at the head of PR #3, code at cc03ba8, tests at 4121315)
 
 | # | Item | Verdict | Evidence |
 | --- | --- | --- | --- |
@@ -24,20 +25,20 @@ Progress:
 | 3 | Docstrings with runnable examples | PASS | `>>>` examples on every public function, error class, `RESERVED_NAMES` and `SymlinkPolicy`; `pycon` blocks of README, GUIDE and WINDOWS and the `$ safejoin` transcripts run in `test_docs`, which also checks the links of all five documents |
 | 4 | Typed end to end | PASS | `mypy --strict src tests` clean; `py.typed` shipped; `test_typing` runs mypy on a strict consumer and pins `IO[str]`, `IO[bytes]`, `IO[Any]` by mode, now also from an installed wheel (E9) |
 | 5 | Typed, documented, safe errors | PASS | errors table in GUIDE, now including the `OSError` of the open itself; messages quote at most 60 characters of any input, and `scan` keeps foreign error text to one line of 60 (`test_foreign_error_text_is_one_short_line`) |
-| 6 | Contract asserts the full promise | PASS | 478 passed, 11 skipped in a clean clone at e87cd7d: promise per public name, the three escapes, the link prescreen of every resolving function (real pipe server, unroutable share, alias spellings), where Windows lands every link target (`test_landing_oracle`, written through the real link), linear scaling of `deny`, OS captures, sources, `tarfile` oracle, fuzz, timing, edge and layer contracts |
+| 6 | Contract asserts the full promise | PASS | 482 passed, 11 skipped in a clean clone at 4121315: promise per public name, the three escapes, the link prescreen of every resolving function (real pipe server, unroutable share, alias spellings), where Windows lands every link target (`test_landing_oracle`, written through the real link), linear scaling of `deny`, OS captures, sources, `tarfile` oracle, fuzz, timing, edge and layer contracts |
 | 7 | Real ground truth | PASS | OS captures on Windows 11 build 26300 and WSL2 Linux; Microsoft naming rules and PEP 706 fetched 2026-12-11 (manifest tracked); `tarfile.data_filter` oracle; escapes reproduced on real NTFS (junctions, a Kelvin-sign sibling, a case-sensitive folder, alternate streams) |
 | 8 | Real e2e incl. PyPI upgrade | PASS | wheel in clean venvs, suite from the sdist with `src` removed and `SAFEJOIN_WHEEL` set, CLI by subprocess; PyPI 0.2.0 upgraded in place on every interpreter with a pipe and alias probe, see "Interpreter matrix" |
 | 9 | Seeded fuzz, no crash, hang or blow-up | PASS | `test_fuzz`, `test_fuzz_hostile`, timing contracts; lens c: linear scaling, 54k hostile paths, races without escape |
 | 10 | Every interpreter on this PC | PASS | 3.10.19, 3.11.9, 3.12.12, 3.13.2, 3.13.17, 3.14.2, 3.14.2t and WSL 3.14.4 at cc03ba8, wheel e2e and PyPI 0.2.0 upgrade on each, see "Interpreter matrix" |
-| 11 | README | PASS | `twine check --strict` PASSED at e87cd7d; guarantees restated for the link prescreen, alias spellings, where link targets land and the Windows open |
+| 11 | README | PASS | `twine check --strict` PASSED at 4121315; guarantees restated for the link prescreen, alias spellings, where link targets land and the Windows open |
 | 12 | CHANGELOG dated 1.0.0 | PASS | `## [1.0.0] - 2026-12-11` with a Security section for the three escapes |
 | 13 | pyproject | PASS | 1.0.0, Production/Stable, 3.10 to 3.14, MIT, Homepage/Source/Issues/Changelog, keywords, no dependencies (contract-tested) |
 | 14 | sdist and wheel contents | PASS | wheel (24 entries; the code is byte-identical at cc03ba8 and e87cd7d, only `METADATA` and `RECORD` differ, from the README): seventeen modules, `py.typed`, LICENSE; sdist (68 entries): src, tests with the OS captures and the sources `MANIFEST.json` only, the two capture scripts, the five documents. No scratch files, no third-party text |
-| 15 | Gates exit 0 alone | PASS | at e87cd7d: `ruff format --check .`, `ruff check .`, `mypy --strict src tests`, `pytest` (478 passed, 11 skipped), see "Gates" |
+| 15 | Gates exit 0 alone | PASS | at 4121315: `ruff format --check .`, `ruff check .`, `mypy --strict src tests`, `pytest` (482 passed, 11 skipped), see "Gates" |
 | 16 | Independent reviewer | pending | |
 | 17 | PR, trace guard | pending | PR #3 open from `release/1.0.0`; merge and PyPI publish left to the maintainer |
-| 18 | Mutation round | PASS | author round: 50 mutations; fix round: 19; round 2: 31; round 3: 21 on Windows plus 2 on WSL (round 3 survivors S1, C1j, B1b, the lens e round 3 pins, every round 3 fix undone), all killed, see below |
-| 19 | Five QA lenses | pending | round 1 at d06c0dd: a FAIL, b FAIL, c FAIL, d PASS, e FAIL; round 2 at 2600df6: d PASS, b FAIL (B1), new findings from a, c, e; round 3 at 3835e23: d PASS, B1 closed, C2 (high), C3, B2 to B4, A9, A10 and three mutation survivors; all fixed below; re-verification by the lenses pending |
+| 18 | Mutation round | PASS | author round: 50 mutations; fix round: 19; round 2: 31; round 3: 21 on Windows plus 2 on WSL (round 3 survivors S1, C1j, B1b, the lens e round 3 pins, every round 3 fix undone); final: the four lens e survivors Q2, Q3, Q4, Q13; all killed, see below |
+| 19 | Five QA lenses | PASS | round 1 at d06c0dd: a FAIL, b FAIL, c FAIL, d PASS, e FAIL; round 2 at 2600df6: d PASS, b FAIL (B1), new findings from a, c, e; round 3 at 3835e23: d PASS, B1 closed, C2 (high), C3, B2 to B4, A9, A10 and three mutation survivors; all fixed below; final re-QA at 6d540ce (code cc03ba8): no escape, c PASS, d PASS, a and e closed by contracts at 4121315 |
 
 ## Baseline on 0.2.0 (e0fbabe, before any change)
 
@@ -173,6 +174,23 @@ at the final code (Windows 3.13.2 unless noted; 65488ba is the intermediate push
 
 New modules: `_reparse.py` (reparse data, final directory, volume root) and `_landing.py` (the landing
 rules); every source and test file stays at or under 200 lines.
+
+## Final re-QA (6d540ce, code cc03ba8) and fixes (item 19)
+
+No escape found. Lenses c and d PASS. Lens a found one literal dash in a test; lens e found four
+mutation survivors. Every fix is a contract test, the code is unchanged (cc03ba8). Each survivor
+was applied in a scratch copy of 4121315: the new test fails with it and passes once it is undone
+(Windows 3.13.2).
+
+| Finding | Contract | Old | New |
+| --- | --- | --- | --- |
+| A11 `test_docs` held a literal U+2014 in its own dash check | written as a Python escape; no other literal em or en dash in the tracked tree | FAIL (tree scan: 1 hit, `tests/test_docs.py:109`) | PASS (0 hits) |
+| Q4 (medium) `_landing.landing` checking only the last name of a target for names Windows reads as written | `test_landing_oracle::test_every_name_of_a_target_is_checked_not_only_the_last` (`base\sub.` made with `\\?\`, in it `p` linked to a pipe, `base\l` -> `sub.\p`: `is_within` `False`, `safe_join` `SymlinkError`, `safe_open` refused, 0 pipe connections) | mutant: FAIL | PASS, kills Q4 |
+| Q2 (low) the refusal of a relative target starting with `\\` removed from `_landing._anchor` | `test_a_relative_target_spelled_as_a_share_is_refused` (reparse data read as a relative `\\localhost\c$\x`) | mutant: FAIL | PASS, kills Q2 |
+| Q3 (low) the "cannot place link on its volume" check removed from `_landing._anchor` | `test_a_link_outside_the_volume_reported_for_it_is_refused` (a volume root that does not hold the link's real directory) | mutant: FAIL | PASS, kills Q3 |
+| Q13 (low) `mailslot` dropped from the spellings `_archivefile` refuses | `test_contract_spellings::test_the_scan_refuses_a_mailslot_as_text` (`\\localhost\mailslot\...` and `\\?\UNC\localhost\MAILSLOT\...`, as text and through `scan`) | mutant: FAIL | PASS, kills Q13 |
+
+The new tests are Windows only and skip elsewhere through their module markers.
 
 ## Mutation rounds (item 18)
 
@@ -327,18 +345,20 @@ third-party copies are not shipped, `test_typing` where mypy is not installed in
 
 ## Gates (item 15)
 
-Each command run alone in a clean clone at e87cd7d, Windows, Python 3.13.2:
+Each command run alone in a clean clone at 4121315, Windows, Python 3.13.2:
 
 | Command | Result |
 | --- | --- |
 | `ruff format --check .` | exit 0, 62 files already formatted |
 | `ruff check .` | exit 0 |
 | `mypy --strict src tests` | exit 0, 51 source files |
-| `pytest` | exit 0, 478 passed, 11 skipped (4 more than the matrix: the three new documents in `test_docs`) |
-| `python -m build`, `twine check --strict` | both PASSED |
+| `pytest` | exit 0, 482 passed, 11 skipped |
+| `python -m build`, `twine check --strict` | both PASSED; wheel byte-identical to e87cd7d (`0a9021a5...`), sdist `f98471d0...` |
+
+Also at 4121315: 3.10.19 (uv) 481 passed, 12 skipped; 3.14.2t (uv, GIL disabled) 482 passed, 11 skipped; WSL2 3.14.4 442 passed, 51 skipped.
 
 ## Pending
 
 - Item 16: independent reviewer.
 - Item 17: PR #3 merge and PyPI publish, by the maintainer.
-- Item 19: re-verification of the fixes by the five lenses.
+- Item 19: closed (c, d PASS; a, e closed by contracts at 4121315).
