@@ -136,8 +136,9 @@ Error messages quote at most 60 characters of any input; `.part` keeps it whole.
 - Symlinks and junctions that lead outside the base (resolved mode), and every link
   below the base with `symlinks="deny"`. On Windows, every function that resolves
   (`safe_join`, `safe_open`, `safe_member_path`, `safe_link_target`, `is_within`)
-  first reads each link on the way with `readlink`, so a link to a named pipe, a
-  device or a remote share other than the base's is refused without being opened.
+  first reads each link on the way from its reparse data and places its target where
+  Windows would (a rooted target on the link's own volume), so a link to a named pipe,
+  a device or a remote share other than the base's is refused without being opened.
 - A link to a directory whose name differs from the base only in letter case (another
   directory on a case-sensitive folder, or a look-alike such as the Kelvin sign that
   NTFS keeps apart): in resolved mode "inside" means the same directory as the base,

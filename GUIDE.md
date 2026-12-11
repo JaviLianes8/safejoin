@@ -45,10 +45,10 @@ path, so a hostile name can never make a log line huge. The classes report
 ```pycon
 >>> from safejoin import TraversalError, safe_join
 >>> try:
-...     safe_join("base", "a", "../../" + "x" * 1000, resolve=False)
+...     safe_join("base", "a", "../../" + "x" * 200, resolve=False)
 ... except TraversalError as exc:
 ...     print(exc.reason, len(exc.part), len(str(exc)) < 120)
-escape 1006 True
+escape 206 True
 
 ```
 
@@ -88,8 +88,13 @@ escape 1006 True
    follow the link and open the stream of its target. With Windows rules on, `:` is
    refused earlier anyway.
 6. **Resolved mode** (`resolve=True`, default): on Windows, every link on the way is
-   first followed as text with `readlink`, which opens only the link itself, and each
-   directory reached is compared with the base by `os.stat`. A path that ends outside
+   first followed as text, from its reparse data, which opens only the link itself,
+   and each directory reached is compared with the base by `os.stat`. A target is
+   placed where Windows places it: an absolute one at its drive, share or volume; a
+   relative one from the link's real directory, and one that starts with a backslash
+   from the root of the link's own volume (on a substituted or mapped drive, the real
+   volume's root, not the drive's). A target name Windows keeps as written while
+   `lstat` would rewrite it (`x.`, `NUL`, a stream) raises `SymlinkError`. A path that ends outside
    the base this way raises `TraversalError`, and so does a link to a remote share
    other than the base's own (UNC or a mapped drive), which is never contacted. A link
    that names a device (`\\.\pipe\...`, `\\?\GLOBALROOT\...`) raises `SymlinkError`.
@@ -252,9 +257,6 @@ nothing, so a symlink to a regular archive is followed.
   names to one file. In resolved mode that never moves a path outside the base,
   because containment is checked on the directory itself, but deny lists keyed on
   names are not reliable there. `is_within(..., resolve=False)` compares text only.
-- On Python 3.10, `Path.resolve()` keeps `..` in a path written with the `\\?\`
-  prefix, so with such a base a part that steps back with `..` is refused even when it
-  stays inside (safe, but stricter than on 3.11 and later).
 
 ## Upgrading from 0.2
 
@@ -290,6 +292,9 @@ The public names, parameters and defaults are unchanged. What changed in 1.0.0:
   does;
 - a base written as an administrative share or a volume GUID path contains links
   inside it written in the local spelling (0.2 refused them);
+- on Windows a link is followed where Windows takes it: a relative target starting
+  with a backslash from the root of the link's own volume, and a target name Windows
+  would read otherwise (`x.`, `NUL`) is refused;
 - `safejoin scan` also reports symlink chains that differ only in case, refuses
   anything but a regular file without blocking (on Windows also a symlink or junction
   to the archive, and pipe or device paths, without opening them), and reports a file

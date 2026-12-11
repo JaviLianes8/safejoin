@@ -15,9 +15,9 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 ### Security
 
-- On Windows, `safe_link_target` and `is_within` read every link on the way with
-  `readlink` before resolving, as `safe_join` already did. A link to a named pipe made
-  them connect to it before refusing, and `is_within` with the base or the target
+- On Windows, `safe_link_target` and `is_within` read every link on the way from its
+  reparse data before resolving, as `safe_join` already did. A link to a named pipe
+  made them connect to it before refusing, and `is_within` with the base or the target
   written another way (a junction to the base, an 8.3 short name, a volume GUID path,
   an administrative share) skipped the check. A path or link target on a remote share
   other than the base's own is now outside without the share being contacted.
@@ -37,6 +37,17 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 - On Windows, a component that reads as a drive inside untrusted input (`a/C:x`, or
   `base\..\C:\x` given to `is_within`) is refused even with `windows_rules=False`:
   path joining restarted at the drive, so `is_within` could answer `True` for it.
+- On Windows, every link is followed the way Windows follows it, from its reparse
+  data. A relative target that starts with a backslash (`\w\b\x`) begins at the root
+  of the link's own volume, but it was read against the current drive: a link on
+  another drive, or reached through a link to one, that pointed back this way passed
+  as inside while Windows wrote on the other drive, and with a link to a named pipe
+  there the resolve connected to it. On a substituted or mapped drive the root is the
+  real volume's, and an absolute target that is not a disk, share or volume path is a
+  device. A target name Windows keeps as written while `lstat` would rewrite it (`x.`,
+  `x `, `NUL`, a stream) is no longer followed: the link is refused.
+- On Python 3.10 a dangling link could resolve to a path without a drive, which the
+  check of the result then read on the current drive; such a resolution is refused.
 - `safejoin scan` compares names in symlink chains ignoring case and normalisation,
   so a chain such as `A` -> `..` then `a/X` -> `..` is reported, as Windows and
   macOS would follow it once extracted.
@@ -72,17 +83,22 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 - A component longer than a file name may be (255 UTF-16 code units on Windows or
   under Windows rules, 255 bytes elsewhere) raises `InvalidPartError` from
-  `check_part`, on every platform and whether or not its parent exists. Before, Linux
-  raised `SymlinkError`, and a missing parent let the name through.
+  `check_part`, on every platform, whether or not its parent exists and whatever
+  Windows' long path setting is. Before, Linux raised `SymlinkError`, and a missing
+  parent (or `LongPathsEnabled=0`) let the name through.
 - A `TypeError` for a value that is not a path quoted its type name whole; it is cut
   like any other input.
 - `safejoin scan` quoted zip, tar and OS error text at up to 120 characters, or whole
   for a missing file; it now keeps it to 60 and reduces OS errors to their reason.
-
+- A base written with the `\\?\` prefix accepts a `..` that stays inside it on every
+  Windows build: some return such a path from `GetFullPathName` with the `..` left in,
+  and Python 3.10 kept it.
 - Quadratic time on long input: containment checks, `symlinks="deny"` with many
   parts, the Windows link prescreen and `safejoin scan` on deep member names are now
-  linear, and on Windows a path whose tail does not exist is resolved without the
-  quadratic cost of `Path.resolve()` (seconds to milliseconds on 4,000 components).
+  linear (`symlinks="deny"` was still quadratic below a missing name: 8 seconds for
+  `a/` repeated 64,000 times), and on Windows a path whose tail does not exist is
+  resolved without the quadratic cost of `Path.resolve()` (seconds to milliseconds
+  on 4,000 components).
 - `safejoin scan` on a damaged zip whose directory points before the start of the
   file reported a raw `OSError`; it now reports the archive as unreadable (or the
   member as unverifiable), found by the new archive fuzz test.
@@ -139,7 +155,7 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
   reports link chains through earlier symlink members and zip local header mismatches.
 - `GUIDE.md` with the threat model and the guarantee of each mode.
 
-## [0.1.0]
+## [0.1.0] - not published
 
 - First release.
 - `safe_join(base, *parts)` joins untrusted parts onto a trusted base and
