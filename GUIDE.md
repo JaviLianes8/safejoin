@@ -10,7 +10,11 @@ This guide states what each function promises, in which mode, and what it does n
 - **inside**: equal to the base or below it, after normalisation. In resolved mode
   that is decided by the directory itself: a path whose leading components spell the
   resolved base exactly is inside, and one that differs only in letter case is inside
-  only when `os.stat` reports the same directory as the base. Text cannot decide it:
+  only when `os.stat` reports the same directory as the base. On Windows the same
+  holds for link targets: a target written through another spelling of the base (a
+  junction to it, an 8.3 short name, a `\\?\Volume{...}\` path) is inside, because
+  each directory on the way is compared with the base by `os.stat`. A target on a
+  remote share other than the base's own is outside, without the share being contacted. Text cannot decide it:
   NTFS folders can be case-sensitive, and NTFS does not fold case as Python does (it
   keeps `k` and the Kelvin sign U+212A apart). Lexical mode never asks the OS: on
   Windows paths it ignores the case of ASCII letters only, every other character must
@@ -74,11 +78,16 @@ escape 1006 True
    refused with `SymlinkError`, whatever `windows_rules` says, because Windows would
    follow the link and open the stream of its target. With Windows rules on, `:` is
    refused earlier anyway.
-6. **Resolved mode** (`resolve=True`, default): on Windows, links below the base are
-   first followed lexically with `readlink`, which opens only the link itself; a link
-   whose target is outside the base (including a UNC share) raises `TraversalError` and
-   one that names a device (`\\.\pipe\...`) raises `SymlinkError`, before
-   `Path.resolve()` could open or connect to it. Then base and joined path are resolved
+6. **Resolved mode** (`resolve=True`, default): on Windows, every link on the way is
+   first followed as text with `readlink`, which opens only the link itself, and each
+   directory reached is compared with the base by `os.stat`. A path that ends outside
+   the base this way raises `TraversalError`, and so does a link to a remote share
+   other than the base's own (UNC or a mapped drive), which is never contacted. A link
+   that names a device (`\\.\pipe\...`, `\\?\GLOBALROOT\...`) raises `SymlinkError`.
+   All of this happens before `Path.resolve()` could open or connect to anything;
+   `is_within` and `safe_link_target` run the same walk before they resolve. The walk
+   sees the links as they are during the call: one swapped in by a concurrent writer
+   between the walk and the resolve is not covered. Then base and joined path are resolved
    with `Path.resolve()`, which follows symlinks and junctions, including dangling ones.
    The result must be inside the resolved base, and every existing component below the
    base is checked again with `lstat`: if one is still a link, the resolution did not
@@ -193,7 +202,7 @@ travel: `\` is a separator, absolute and drive names are refused, any `..` compo
 is refused, Windows rules always apply, empty and `.` components are dropped, and a
 name with nothing left is refused.
 
-`link_target_parts(member, target, hard=False)` validates a tar link target without
+`link_target_parts(member_name, target, hard=False)` validates a tar link target without
 the filesystem. Symlink targets are relative to the member's directory; hard link
 targets are relative to the archive root. `..` is allowed only as a leading run that
 stays inside the archive: `a/..` is refused, because if `a` is a link the OS climbs

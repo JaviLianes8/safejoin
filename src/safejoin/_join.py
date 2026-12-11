@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal, Union
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
-from ._inside import contains, relative_inside
+from ._inside import contains
 from ._paths import absolute, first_link_as_written, first_link_below, resolved
 from ._prescreen import prescreen
 from ._rules import check_part, plain_text, split_components, windows_rules_default
@@ -52,7 +52,7 @@ def _settle(base: Path, safe_base: Path, path: Path, resolve: bool) -> Path:
     if not contains(absolute(base), lexical):
         raise TraversalError(f"joined path {quoted(lexical)} escapes base {quoted(absolute(base))}")
     if resolve and sys.platform == "win32":
-        prescreen(base, safe_base, relative_inside(absolute(base), lexical) or (), None)
+        prescreen(base, safe_base, lexical, None)
     settled = resolved(path) if resolve else lexical
     if not contains(safe_base, settled, on_disk=resolve):
         raise TraversalError(f"joined path {quoted(settled)} escapes base {quoted(safe_base)}")
@@ -145,7 +145,9 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
 
     With ``resolve=True`` symlinks and junctions are followed first, and a target
     that cannot be fully resolved (a loop, an unreadable component) is reported as
-    outside. With ``resolve=False`` the comparison is lexical and never touches the
+    outside. On Windows each link is read before anything is resolved, so a link to a
+    device or to a share other than the base's is outside without being opened.
+    With ``resolve=False`` the comparison is lexical and never touches the
     filesystem. A NUL byte in either path makes the answer ``False``.
 
     >>> is_within("/srv/data", "/srv/data/a/../b", resolve=False)
@@ -163,9 +165,8 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
         return False
     try:
         safe_base = resolved(Path(base_text))
-        names = relative_inside(absolute(Path(base_text)), lexical)
-        if sys.platform == "win32" and names is not None:
-            prescreen(Path(base_text), safe_base, names, None)
+        if sys.platform == "win32":
+            prescreen(Path(base_text), safe_base, lexical, None)
         safe_target = resolved(Path(target_text))
         if not contains(safe_base, safe_target, on_disk=True):
             return False

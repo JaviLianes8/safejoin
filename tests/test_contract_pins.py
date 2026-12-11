@@ -1,0 +1,73 @@
+"""Pins for behaviours a second mutation round found unguarded."""
+
+from __future__ import annotations
+
+import io
+import sys
+import tarfile
+from pathlib import Path, PureWindowsPath
+
+import pytest
+
+from safejoin import TraversalError, is_within, safe_link_target
+from safejoin._inside import relative_inside
+from safejoin._prescreen import _disk_path, prescreen
+from safejoin._scan import scan_archive
+
+# Letters whose Unicode case mapping lands on an ASCII letter, or comes from one.
+LOOKALIKES = {"pis": "p\u0131s", "pas": "pa\u017f", "pak": "pa\u212a"}
+
+
+def test_lexical_windows_containment_folds_ascii_letters_only() -> None:
+    for plain, lookalike in LOOKALIKES.items():
+        base = PureWindowsPath("C:/", plain)
+        assert relative_inside(base, PureWindowsPath("C:/", lookalike, "x")) is None, lookalike
+        assert relative_inside(base, PureWindowsPath("C:/", plain.upper(), "x")) == ("x",)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="lexical case folding is for Windows paths")
+def test_is_within_lexical_does_not_fold_lookalikes() -> None:
+    for plain, lookalike in LOOKALIKES.items():
+        assert is_within("C:\\" + plain, "C:\\" + lookalike + "\\x", resolve=False) is False
+
+
+def _tar(path: Path, *members: tuple[str, str]) -> Path:
+    """Symlink members are (name, target); a member with no target is a file."""
+    with tarfile.open(path, "w") as archive:
+        for name, link in members:
+            info = tarfile.TarInfo(name)
+            info.type = tarfile.SYMTYPE if link else tarfile.REGTYPE
+            info.linkname = link
+            archive.addfile(info, None if link else io.BytesIO(b""))
+    return path
+
+
+def test_the_scan_folds_names_fully_not_just_lower_case(tmp_path: Path) -> None:
+    # casefold("\u00df") is "ss"; lower() leaves it alone.
+    archive = _tar(tmp_path / "fold.tar", ("SS", "sub"), ("\u00df/x", ""))
+    _, problems = scan_archive(archive)
+    assert problems == ["'\u00df/x': its path passes through an earlier symlink member"]
+
+
+def test_a_hard_link_target_is_relative_to_the_archive_root(tmp_path: Path) -> None:
+    (tmp_path / "d").mkdir()
+    root = tmp_path.resolve()
+    assert safe_link_target(tmp_path, "d/m", "x", hard=True) == root / "x"
+    assert safe_link_target(tmp_path, "d/m", "x") == root / "d" / "x"
+
+
+def test_volume_link_targets_are_disk_paths() -> None:
+    back = chr(92)
+    volume = "Volume{d6aea7cd-1afd-4a0f-9ea6-796b4ddd89fe}" + back + "x"
+    assert _disk_path(back + "??" + back + volume) == back * 2 + "?" + back + volume
+    assert _disk_path(back * 2 + "?" + back + "pipe" + back + "x") is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the prescreen runs on Windows")
+def test_the_prescreen_refuses_a_path_outside_the_base(tmp_path: Path) -> None:
+    (tmp_path / "base").mkdir()
+    (tmp_path / "other").mkdir()
+    base = tmp_path / "base"
+    assert prescreen(base, base.resolve(), base / "a" / "b", "p") == ("a", "b")
+    with pytest.raises(TraversalError):
+        prescreen(base, base.resolve(), tmp_path / "other" / "x", "p")

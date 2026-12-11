@@ -101,11 +101,11 @@ upload.zip` audits every member and link of a zip or tar file, and `safejoin COM
 | `safe_join(base, *parts, resolve=True, symlinks="allow_inside", windows_rules=None)` | Join and return the safe absolute path, or raise |
 | `is_within(base, target, *, resolve=True)` | `True` when target is base or lies below it |
 | `check_part(part, *, windows_rules=None)` | Validate one untrusted part without the filesystem |
-| `safe_open(base, *parts, mode="r", ...)` | Open a regular file inside base with no link swap window |
+| `safe_open(base, *parts, mode="r", ...)` | Open a regular file inside base, refusing a link swapped in after the check |
 | `member_parts(name)` | Validate a zip or tar member name, return its components |
 | `safe_member_path(base, name, *, resolve=True, symlinks="allow_inside")` | Where a member may be extracted, or raise |
-| `link_target_parts(member, target, *, hard=False)` | Validate a tar link target inside the archive |
-| `safe_link_target(base, member, target, *, hard=False)` | Check a link target against what is on disk |
+| `link_target_parts(member_name, target, *, hard=False)` | Validate a tar link target inside the archive |
+| `safe_link_target(base, member_name, target, *, hard=False)` | Check a link target against what is on disk |
 | `UnsafePathError` | Base error (a `ValueError`) with `.part` and `.reason` |
 | `AbsolutePartError`, `TraversalError`, `InvalidPartError`, `SymlinkError` | Its typed subclasses |
 | `RESERVED_NAMES` | The Windows device names that are refused |
@@ -125,8 +125,10 @@ Error messages quote at most 60 characters of any input; `.part` keeps it whole.
   that compatibility normalisation or best-fit code page conversion turn into `/`,
   `\` or `:`.
 - Symlinks and junctions that lead outside the base (resolved mode), and every link
-  below the base with `symlinks="deny"`. On Windows, links are read with `readlink`
-  before resolving, so a link to a named pipe or a remote share is never opened.
+  below the base with `symlinks="deny"`. On Windows, every function that resolves
+  (`safe_join`, `safe_open`, `safe_member_path`, `safe_link_target`, `is_within`)
+  first reads each link on the way with `readlink`, so a link to a named pipe, a
+  device or a remote share other than the base's is refused without being opened.
 - A link to a directory whose name differs from the base only in letter case (another
   directory on a case-sensitive folder, or a look-alike such as the Kelvin sign that
   NTFS keeps apart): in resolved mode "inside" means the same directory as the base,
@@ -136,8 +138,10 @@ Error messages quote at most 60 characters of any input; `.part` keeps it whole.
   target.
 
 Not covered, by design: URL decoding (decode once, then call it), races between the
-check and a later plain `open()` of the returned path (use `safe_open`), hard links
-on reads, and OEM code pages other than 437 and 850. The [guide](https://github.com/JaviLianes8/safejoin/blob/main/GUIDE.md)
+check and a later plain `open()` of the returned path (use `safe_open`; on Windows it
+refuses a junction swapped in after the check, but the open itself may already have
+reached the junction's target, see the guide), a link swapped in while a call is
+running, hard links on reads, and OEM code pages other than 437 and 850. The [guide](https://github.com/JaviLianes8/safejoin/blob/main/GUIDE.md)
 states the threat model and the guarantee of each mode; changes are in the
 [changelog](https://github.com/JaviLianes8/safejoin/blob/main/CHANGELOG.md).
 

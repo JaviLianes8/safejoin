@@ -15,6 +15,12 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 ### Security
 
+- On Windows, `safe_link_target` and `is_within` read every link on the way with
+  `readlink` before resolving, as `safe_join` already did. A link to a named pipe made
+  them connect to it before refusing, and `is_within` with the base or the target
+  written another way (a junction to the base, an 8.3 short name, a volume GUID path,
+  an administrative share) skipped the check. A path or link target on a remote share
+  other than the base's own is now outside without the share being contacted.
 - Resolved mode decides whether a path is inside the base by the directory itself
   (`os.stat`), not by comparing lower-cased text. On Windows a junction to a sibling
   whose name differs from the base only in case (a case-sensitive folder, or `pak`
@@ -30,6 +36,9 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 ### Changed
 
+- On Windows, a link target written through another spelling of the base (a junction
+  to it, an 8.3 short name, a volume GUID path) is inside: each directory on the way is
+  compared with the base by `os.stat`. It was refused.
 - Error messages quote at most 60 characters of any input or path, and OS error text
   is reduced to its reason; `UnsafePathError.part` still holds the whole input.
 - The error classes report `safejoin` as their module.

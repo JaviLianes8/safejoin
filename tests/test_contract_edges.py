@@ -15,7 +15,7 @@ from conftest import Tree, need_junctions, need_symlinks
 from safejoin import SymlinkError, TraversalError, is_within, safe_join
 from safejoin._archive import safe_link_target
 from safejoin._inside import canonical, relative_inside
-from safejoin._prescreen import _disk_path, prescreen
+from safejoin._prescreen import _disk_path
 from safejoin._scan import scan_archive
 
 
@@ -88,11 +88,6 @@ def test_device_link_targets_have_no_disk_path() -> None:
         assert _disk_path(prefix + "pipe" + back + "x") is None
         assert _disk_path(prefix + "GLOBALROOT" + back + "Device" + back + "Null") is None
     assert _disk_path(back * 2 + "?" + back + "C:" + back + "x") == "C:" + back + "x"
-
-
-def test_the_prescreen_never_climbs_above_its_root(tmp_path: Path) -> None:
-    with pytest.raises(TraversalError):
-        prescreen(tmp_path, tmp_path, ("..", "x"), "p")
 
 
 def test_an_oversized_zip_link_target_is_not_trusted(tmp_path: Path) -> None:

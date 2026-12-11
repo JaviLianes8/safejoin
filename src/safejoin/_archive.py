@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from ._errors import AbsolutePartError, InvalidPartError, TraversalError
+from ._errors import AbsolutePartError, InvalidPartError, SymlinkError, TraversalError
 from ._inside import contains
 from ._join import StrPath, SymlinkPolicy, safe_join
 from ._paths import first_link_below, resolved
+from ._prescreen import prescreen
 from ._rules import check_part, is_rooted, plain_text
 from ._text import quoted, type_name
 
@@ -144,7 +146,15 @@ def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool
         start = safe_base
     else:
         start = safe_join(base_text, *member[:-1], windows_rules=True)
-    landing = resolved(start / target.replace("\\", "/"), target)
+    landing = start / target.replace("\\", "/")
+    if sys.platform == "win32":
+        try:
+            prescreen(Path(base_text), safe_base, landing, target)
+        except SymlinkError as exc:
+            raise TraversalError(
+                f"link target {quoted(target)} could not be fully resolved: {exc}", part=target
+            ) from exc
+    landing = resolved(landing, target)
     if not contains(safe_base, landing, on_disk=True):
         raise TraversalError(
             f"link target {quoted(target)} lands at {quoted(landing)}, outside base", part=target

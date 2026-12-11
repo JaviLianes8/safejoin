@@ -147,7 +147,7 @@ def safe_open(
     windows_rules: bool | None = None,
     permissions: int = 0o666,
 ) -> IO[Any]:
-    """Open a regular file inside base, the way ``open()`` would, with no swap window.
+    """Open a regular file inside base, the way ``open()`` would, refusing a swapped link.
 
     The path is first validated with ``safe_join`` (same ``symlinks`` and
     ``windows_rules``). Then:
