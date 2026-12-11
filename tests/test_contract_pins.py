@@ -13,6 +13,7 @@ from safejoin import TraversalError, is_within, safe_link_target
 from safejoin._inside import relative_inside
 from safejoin._prescreen import _disk_path, prescreen
 from safejoin._scan import scan_archive
+from safejoin._winfinal import drive_is_remote
 
 # Letters whose Unicode case mapping lands on an ASCII letter, or comes from one.
 LOOKALIKES = {"pis": "p\u0131s", "pas": "pa\u017f", "pak": "pa\u212a"}
@@ -71,3 +72,13 @@ def test_the_prescreen_refuses_a_path_outside_the_base(tmp_path: Path) -> None:
     assert prescreen(base, base.resolve(), base / "a" / "b", "p") == ("a", "b")
     with pytest.raises(TraversalError):
         prescreen(base, base.resolve(), tmp_path / "other" / "x", "p")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="drive letters are a Windows concern")
+def test_a_mapped_network_drive_counts_as_another_share(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert drive_is_remote(Path.cwd().drive) is False
+    monkeypatch.setattr("safejoin._prescreen.drive_is_remote", lambda drive: drive == "Q:")
+    with pytest.raises(TraversalError, match="another share"):
+        prescreen(tmp_path, tmp_path.resolve(), Path("Q:/x"), "p")
