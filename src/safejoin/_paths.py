@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import errno
+import ntpath
 import os
 import stat
 import sys
@@ -24,9 +25,8 @@ _EXTENDED = "\\\\?\\"
 def absolute(path: Path) -> Path:
     """Lexically absolute and normalised: ``..`` collapsed, filesystem untouched.
 
-    Some Windows builds return an extended-length path from ``GetFullPathName``
-    with its ``..`` left in, so those are collapsed here, below the drive, the share
-    or the volume.
+    Some Windows builds return an extended-length path from ``GetFullPathName`` with
+    its ``..`` left in, so those are collapsed here, below the drive, share or volume.
     """
     text = os.path.abspath(path)
     if not text.startswith(_EXTENDED):
@@ -59,6 +59,8 @@ def _resolve(path: Path) -> Path:
     if sys.platform != "win32":
         return path.resolve()
     full = absolute(path)
+    if str(full).startswith(_EXTENDED) and _SEP not in str(full)[4:]:
+        return Path(os.path.realpath(str(full) + _SEP))  # pathlib < 3.12 drops a volume's root
     parts, depth = full.parts, 1
     while depth < len(parts):
         try:
@@ -85,10 +87,16 @@ def resolved(path: Path, part: str | None = None) -> Path:
     except (RuntimeError, ValueError) as exc:
         # ValueError: a path longer than Windows accepts at all.
         raise SymlinkError(f"cannot resolve {quoted(path)}: {os_reason(exc)}", part=part) from exc
-    if not settled.is_absolute():
+    if not _full(settled):
         # Python 3.10 can hand back a dangling link's rooted target without its drive.
         raise SymlinkError(f"cannot resolve {quoted(path)} to a full path", part=part)
     return settled
+
+
+def _full(path: Path) -> bool:
+    """A drive (or share, or volume) and a root; pathlib before 3.12 misreads volume GUIDs."""
+    drive, rest = ntpath.splitdrive(str(path))
+    return path.is_absolute() if os.sep == "/" else bool(drive) and rest[:1] == _SEP
 
 
 def is_link(info: os.stat_result) -> bool:
