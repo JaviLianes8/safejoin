@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tarfile
 from pathlib import Path, PureWindowsPath
 
 import pytest
 
-from safejoin import TraversalError, is_within, safe_link_target
+from safejoin import TraversalError, is_within, safe_join, safe_link_target
 from safejoin._inside import relative_inside
 from safejoin._prescreen import _disk_path, prescreen
 from safejoin._scan import scan_archive
@@ -82,3 +83,16 @@ def test_a_mapped_network_drive_counts_as_another_share(
     monkeypatch.setattr("safejoin._prescreen.drive_is_remote", lambda drive: drive == "Q:")
     with pytest.raises(TraversalError, match="another share"):
         prescreen(tmp_path, tmp_path.resolve(), Path("Q:/x"), "p")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the prescreen runs on Windows")
+def test_a_link_to_an_unusable_name_outside_is_a_traversal(tmp_path: Path) -> None:
+    base = tmp_path / "base"
+    base.mkdir()
+    (tmp_path / "out").mkdir()
+    try:
+        os.symlink(tmp_path / "out" / "a<b" / "c", base / "lnk", target_is_directory=True)
+    except OSError:
+        pytest.skip("this OS account may not create symlinks")
+    with pytest.raises(TraversalError, match="outside base"):
+        safe_join(base, "lnk", "f.txt")
