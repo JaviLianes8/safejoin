@@ -6,7 +6,40 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.2.0]
+## [1.0.0] - 2026-12-11
+
+The public API of 0.2.0 is now stable: the fifteen names in `safejoin.__all__`, their
+parameters, defaults, error classes and `reason` tags, and the `safejoin` command
+with `check`, `within`, `member` and `scan`. They will not change incompatibly before
+2.0.
+
+### Changed
+
+- Error messages quote at most 60 characters of any input or path, and OS error text
+  is reduced to its reason; `UnsafePathError.part` still holds the whole input.
+- The error classes report `safejoin` as their module.
+- A path too long for Windows, a name the OS cannot encode, or a link that cannot be
+  read raises `InvalidPartError` or `SymlinkError` instead of a raw `ValueError` or
+  `OSError`.
+- `safe_open` raises a short `LookupError` for an unknown `encoding` or `errors`, and
+  is typed by mode: `IO[str]` for text modes, `IO[bytes]` for binary modes.
+- The command line exits 130 on interrupt, exits 1 without a traceback when its output
+  is closed, and cuts usage errors to 200 characters.
+
+### Fixed
+
+- Quadratic time on long input: containment checks, `symlinks="deny"` with many
+  parts, the Windows link prescreen and `safejoin scan` on deep member names are now
+  linear, and on Windows a path whose tail does not exist is resolved without the
+  quadratic cost of `Path.resolve()` (seconds to milliseconds on 4,000 components).
+
+### Added
+
+- Runnable examples in every public docstring, README and GUIDE, all run by the tests.
+- Ground truth recorded from the real operating system on Windows 11 and Linux, the
+  public sources the rules come from, and the `tarfile` data filter as an oracle.
+
+## [0.2.0] - 2026-11-02
 
 ### Security
 

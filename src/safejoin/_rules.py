@@ -105,10 +105,10 @@ def check_part(part: str | os.PathLike[str], *, windows_rules: bool | None = Non
     Traceback (most recent call last):
     ...
     safejoin.AbsolutePartError: untrusted part 'C:x' is absolute or rooted
-    >>> check_part("CON.txt", windows_rules=True)
+    >>> check_part("a/NUL", windows_rules=True)
     Traceback (most recent call last):
     ...
-    safejoin.InvalidPartError: untrusted part 'CON.txt': component 'CON.txt' is a Windows device name
+    safejoin.InvalidPartError: untrusted part 'a/NUL': component 'NUL' is a Windows device name
     """
     text = plain_text(part, "parts")
     if "\x00" in text:

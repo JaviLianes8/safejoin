@@ -91,10 +91,10 @@ def link_target_parts(member_name: str, target: str, *, hard: bool = False) -> t
 
     >>> link_target_parts("docs/latest", "v2/readme.txt")
     ('docs', 'v2', 'readme.txt')
-    >>> link_target_parts("docs/latest", "../../etc/passwd")
+    >>> link_target_parts("docs/latest", "../../x")
     Traceback (most recent call last):
     ...
-    safejoin.TraversalError: link target '../../etc/passwd' of 'docs/latest' climbs out of the archive
+    safejoin.TraversalError: link target '../../x' of 'docs/latest' climbs out of the archive
     """
     member = member_parts(member_name)
     text = _screen(target, "link target")

@@ -23,7 +23,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
-from hostile import NAMES, PAYLOADS  # noqa: E402
+from hostile import NAMES, PAYLOADS
 
 
 def _full_path(path: str) -> str:

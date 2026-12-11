@@ -91,13 +91,12 @@ def test_the_readme_holds_command_line_transcripts() -> None:
 def test_every_transcript_prints_what_it_shows(
     name: str, command: str, expected: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    words = shlex.split(command)
+    line, _, status = command.partition("# exit ")
+    words = shlex.split(line)
     assert words[0] == "safejoin", f"{name}: transcripts run safejoin: {command}"
-    code = main(words[1:])
+    assert main(words[1:]) == int(status), command
     out, err = capsys.readouterr()
-    shown = expected.splitlines()
-    assert shown[-1] == f"[exit {code}]", (command, code)
-    assert (out + err).splitlines() == shown[:-1], command
+    assert (out + err).splitlines() == expected.splitlines(), command
 
 
 @pytest.mark.parametrize("name", _DOCS)

@@ -10,6 +10,33 @@ This guide states what each function promises, in which mode, and what it does n
 - **inside**: equal to the base or below it, after normalisation. Comparison is
   case-insensitive on Windows and case-sensitive elsewhere.
 
+## Errors
+
+| Error | `reason` | Raised for |
+| --- | --- | --- |
+| `AbsolutePartError` | `absolute` | an absolute or rooted part, a drive, UNC or device path |
+| `TraversalError` | `escape` | `..` above the base, a result or link target outside it |
+| `InvalidPartError` | `invalid` | NUL, Windows names and characters, a name the OS refuses, a non-file for `safe_open` |
+| `SymlinkError` | `symlink` | a link refused by `symlinks="deny"`, a loop, a link that cannot be read or verified |
+| `ValueError` | | a bad `symlinks` value or `safe_open` mode or newline |
+| `LookupError` | | an unknown `encoding` or `errors` for `safe_open` |
+| `TypeError` | | bytes or another non-text type where a path is expected |
+
+All four path errors subclass `UnsafePathError`, itself a `ValueError`. `part` holds the
+offending input in full; the message quotes at most 60 characters of any input or
+path, so a hostile name can never make a log line huge. The classes report
+`safejoin` as their module and survive pickling.
+
+```pycon
+>>> from safejoin import TraversalError, safe_join
+>>> try:
+...     safe_join("base", "a", "../../" + "x" * 1000, resolve=False)
+... except TraversalError as exc:
+...     print(exc.reason, len(exc.part), len(str(exc)) < 120)
+escape 1006 True
+
+```
+
 ## Order of checks in `safe_join`
 
 1. `symlinks` must be `"allow_inside"` or `"deny"`, otherwise `ValueError`.
@@ -48,6 +75,20 @@ This guide states what each function promises, in which mode, and what it does n
 
 The returned path is absolute: resolved in resolved mode, lexical otherwise.
 
+```pycon
+>>> from safejoin import is_within, safe_join
+>>> safe_join("base", "a/./b", "../c.txt", resolve=False).name
+'c.txt'
+>>> is_within("base", "base/a/../../other", resolve=False)
+False
+
+```
+
+Cost is linear in the length of the input. On Windows a path whose tail does not exist
+is resolved by resolving only the part that exists: `Path.resolve()` itself takes
+about 20 seconds on a 32,000 character missing path, `safe_join` a few milliseconds
+(`tests/test_resolve.py`, which also checks the result equals `Path.resolve()`).
+
 ## Guarantees per mode
 
 | Mode | At the moment of the call, the returned path... |
@@ -65,7 +106,26 @@ base.
 
 `windows_rules=None` (default) means on when running on Windows and off elsewhere.
 Pass `True` to apply them on any platform, for example when the files may later be
-copied to Windows. They refuse:
+copied to Windows.
+
+```pycon
+>>> from safejoin import check_part
+>>> check_part("CON.txt", windows_rules=False)
+>>> check_part("secret.txt.", windows_rules=True)
+Traceback (most recent call last):
+...
+safejoin.InvalidPartError: untrusted part 'secret.txt.': component 'secret.txt.' ends with a dot or a space, which Windows silently strips
+
+```
+
+What Windows really does with each refused name was recorded on Windows 11 (build
+26300, NTFS) by `scripts/capture_os_names.py` into
+`tests/fixtures/os-capture/windows.json`, and on Linux (WSL2 Ubuntu) into `linux.json`.
+On that build a trailing dot or space is stripped, `name:stream` writes to an
+alternate stream of `name`, and a bare `NUL` is still a device; `CON.txt` and `AUX.`
+were stored as ordinary files. Device names with an extension stay refused anyway:
+Microsoft's naming rules still reserve them, and older Windows versions map them to
+the device. They refuse:
 
 - device names in `RESERVED_NAMES` (`CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`,
   `LPT0` to `LPT9`, the superscript digit variants and `CONIN$`, `CONOUT$`), in any
@@ -86,6 +146,9 @@ copied to Windows. They refuse:
   and refusing those letters would break ordinary names.
 
 ## `safe_open`
+
+The return type follows the mode, as with `open()`: `IO[str]` for a literal text mode,
+`IO[bytes]` for a literal binary mode, `IO[Any]` for a mode only known at run time.
 
 `safe_open` runs `safe_join` (resolved mode, with the `symlinks` and `windows_rules`
 you pass), then:
@@ -142,3 +205,21 @@ from the central directory name (streaming unzip tools read the local one).
 - Case-insensitive or normalising filesystems (macOS, Windows) may map two different
   names to one file. That never moves a file outside the base, but deny lists keyed on
   names are not reliable there.
+
+## Upgrading from 0.2
+
+The public names, parameters and defaults are unchanged. What changed in 1.0.0:
+
+- error messages quote at most 60 characters of any input or path (0.2 quoted them
+  whole, including the OS error text); `part` still holds the full input;
+- the error classes report `safejoin` as their module, so tracebacks read
+  `safejoin.TraversalError`;
+- a path too long for Windows, a name that cannot be encoded, or a link that cannot
+  be read now raises `InvalidPartError` or `SymlinkError` instead of a bare
+  `ValueError` or `OSError` from the OS layer;
+- an unknown `encoding` or `errors` in `safe_open` raises `LookupError` with a short
+  message;
+- `safe_join` with many parts or very deep paths, `symlinks="deny"` and
+  `safejoin scan` on very deep member names are linear instead of quadratic;
+- the command line exits 130 when interrupted and 1 quietly when its output is closed,
+  and cuts usage errors to 200 characters.

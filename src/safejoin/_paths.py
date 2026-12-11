@@ -38,7 +38,7 @@ def relative_inside(base: Path, target: Path) -> tuple[str, ...] | None:
     if len(target_parts) < len(base_parts):
         return None
     windows = isinstance(base, PureWindowsPath)
-    for mine, theirs in zip(base_parts, target_parts):
+    for mine, theirs in zip(base_parts, target_parts, strict=False):
         if mine != theirs and not (windows and mine.lower() == theirs.lower()):
             return None
     rest = target_parts[len(base_parts) :]
