@@ -149,9 +149,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         _silence_stdout()
         return 1
     except (OSError, ValueError) as exc:
+        if isinstance(exc, OSError) and _stdout_is_gone():
+            # Windows reports a closed pipe as EINVAL on some versions, not EPIPE.
+            _silence_stdout()
+            return 1
         print(f"safejoin: error: {brief(exc)}", file=sys.stderr)
         return 1
     return code
+
+
+def _stdout_is_gone() -> bool:
+    try:
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        return True
+    return False
 
 
 def _silence_stdout() -> None:
