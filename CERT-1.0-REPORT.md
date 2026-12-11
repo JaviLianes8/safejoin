@@ -228,7 +228,7 @@ POSIX race, M14 `ENAMETOOLONG`, which Windows reports as an invalid name).
 Per interpreter: the wheel in a clean venv, the suite run from the extracted sdist with `src`
 removed and `SAFEJOIN_WHEEL` pointing at the same wheel (the import is checked to come from
 `site-packages`), `test_typing` against the installed wheel, then a second venv with PyPI 0.2.0
-probed, upgraded in place to the wheel and probed again. 3.11.9 and 3.13.2 ran at d0a106e, the
+probed, upgraded in place to the wheel and probed again. 3.10.19, 3.11.9 and 3.13.2 ran at d0a106e, the
 others at 0c75dd5: same wheel byte for byte (sha256 `828345c9...`), d0a106e only adds a skip to the
 case-sensitive fixture.
 
