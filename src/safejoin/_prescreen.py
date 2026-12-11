@@ -56,8 +56,9 @@ def _landing(link: Path, target: str, part: str | None) -> Path:
 
 def _share(path: Path) -> str | None:
     """The remote share a path lives on (``\\\\host\\share`` or a mapped drive), if any."""
-    drive = path.drive
-    if drive.startswith("\\\\") and not drive.startswith("\\\\?\\"):
+    # pathlib before 3.12 cuts a volume GUID drive short; ntpath does not.
+    drive = ntpath.splitdrive(str(path))[0]
+    if drive.startswith("\\\\") and not drive.startswith(("\\\\?\\", "\\\\.\\")):
         return drive.casefold()
     if len(drive) == 2 and drive[1] == ":" and drive_is_remote(drive):
         return drive.casefold()
@@ -71,16 +72,18 @@ def _start(
     names = relative_inside(root, path, on_disk=True)
     if names is not None:
         return root, names, True
-    if path.drive.startswith("\\\\?\\") and not path.drive[4:].upper().startswith("VOLUME{"):
+    drive, rest = ntpath.splitdrive(str(path))
+    device = drive.startswith(("\\\\.\\", "\\\\?\\"))
+    if device and not drive[4:].upper().startswith("VOLUME{"):
         raise SymlinkError(f"{quoted(path)} is a device path, not a file", part=part)
     if _share(path) not in shares:
         raise TraversalError(f"{quoted(path)} is outside the base, on another share", part=part)
-    anchor = Path(path.anchor)
+    anchor = Path(drive + "\\")
     try:
         inside = home is not None and os.path.samestat(os.stat(anchor), home)
     except (OSError, ValueError):
         inside = False
-    return anchor, path.parts[1:], inside
+    return anchor, tuple(name for name in rest.split("\\") if name), inside
 
 
 def prescreen(base: Path, safe_base: Path, target: Path, part: str | None) -> tuple[str, ...]:
