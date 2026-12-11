@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import stat
 import sys
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
+from typing import TypeVar
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
 from ._text import os_reason, quoted
 
+_P = TypeVar("_P", bound=PurePath)
 # Reparse tags with this bit set are name surrogates: symlinks and junctions (mount
 # points). Other reparse points, such as cloud placeholders, are ordinary files.
 _NAME_SURROGATE = 0x20000000
@@ -17,17 +19,17 @@ _NAME_SURROGATE = 0x20000000
 INVALID_NAME_ERRORS = (123, 161)
 
 
-def canonical(path: Path) -> Path:
+def canonical(path: _P) -> _P:
     """Drop a Win32 extended-length prefix so the same location compares equal."""
     text = str(path)
     if text.startswith("\\\\?\\UNC\\"):
-        return Path("\\\\" + text[8:])
+        return type(path)("\\\\" + text[8:])
     if text.startswith("\\\\?\\") and len(text) >= 6 and text[5] == ":":
-        return Path(text[4:])
+        return type(path)(text[4:])
     return path
 
 
-def relative_inside(base: Path, target: Path) -> tuple[str, ...] | None:
+def relative_inside(base: PurePath, target: PurePath) -> tuple[str, ...] | None:
     """Return target's components below base, or ``None`` when it is not inside.
 
     The comparison is lexical on already-normalised paths, case-insensitive on

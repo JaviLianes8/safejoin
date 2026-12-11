@@ -1,0 +1,63 @@
+"""Edge contracts added for mutations of the author round that the suite did not catch."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+import pytest
+from conftest import Tree, need_junctions
+
+from safejoin import SymlinkError, is_within, safe_join
+from safejoin._paths import canonical, relative_inside
+
+
+def _stops_at_links(path: Path, part: str | None = None) -> Path:
+    """A resolver that gives up on links, as realpath did in CVE-2025-4517."""
+    return Path(path).absolute()
+
+
+def test_a_resolution_that_leaves_a_link_behind_is_refused(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not tree.symlinks:
+        need_junctions(tree)
+    link = "sl_in" if tree.symlinks else "junc_in"
+    monkeypatch.setattr("safejoin._join.resolved", _stops_at_links)
+    monkeypatch.setattr("safejoin._join.prescreen", lambda *args: None)
+    with pytest.raises(SymlinkError) as caught:
+        safe_join(tree.base, link, "deep")
+    assert caught.value.part == link
+    assert is_within(tree.base, tree.base / link / "deep") is False
+
+
+def test_containment_ignores_case_on_windows_paths_only() -> None:
+    assert relative_inside(PureWindowsPath("C:/Data/Base"), PureWindowsPath("c:/data/BASE/x")) == (
+        "x",
+    )
+    assert relative_inside(PurePosixPath("/data/base"), PurePosixPath("/data/BASE/x")) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows paths compare without case")
+def test_is_within_ignores_case_on_windows(tmp_path: Path) -> None:
+    base = str(tmp_path).upper()
+    assert is_within(base, str(tmp_path / "a").lower(), resolve=False) is True
+    assert is_within(base, str(tmp_path / "a").lower()) is True
+
+
+def test_a_leftover_climb_counts_as_outside() -> None:
+    assert relative_inside(PurePosixPath("/b"), PurePosixPath("/b/x/../..")) is None
+    assert relative_inside(PureWindowsPath("C:/b"), PureWindowsPath("C:/b/x/..")) is None
+    assert relative_inside(PurePosixPath("/b"), PurePosixPath("/b/x/y")) == ("x", "y")
+
+
+def test_extended_length_prefixes_compare_equal_to_plain_paths() -> None:
+    # PureWindowsPath turns these slashes into backslashes: the \?\ forms Windows returns.
+    unc = PureWindowsPath("//?/UNC/srv/share/x")
+    assert canonical(unc) == PureWindowsPath("//srv/share/x")
+    assert relative_inside(PureWindowsPath("//srv/share"), unc) == ("x",)
+    drive = PureWindowsPath("//?/C:/data/x")
+    assert canonical(drive) == PureWindowsPath("C:/data/x")
+    assert relative_inside(PureWindowsPath("C:/data"), drive) == ("x",)
+    device = PureWindowsPath("//?/GLOBALROOT/x")
+    assert canonical(device) == device
