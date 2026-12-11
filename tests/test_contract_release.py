@@ -90,7 +90,7 @@ def test_an_unreadable_archive_is_an_error_with_exit_1(
 
 def test_a_closed_output_ends_quietly_with_exit_1(tmp_path: Path) -> None:
     code = (
-        "import sys; sys.argv = ['safejoin', 'member'] + ['a/b'] * 20000; "
+        "import sys; sys.argv = ['safejoin', 'member'] + ['a/b'] * 500000; "
         "from safejoin._cli import main; sys.exit(main())"
     )
     src = str(_ROOT / "src")

@@ -39,9 +39,10 @@ def _filter(info: tarfile.TarInfo, dest: Path) -> str | None:
         data_filter(info, str(dest))
     except tarfile.FilterError as exc:
         return type(exc).__name__
-    except ValueError:
-        # Windows: os.path.commonpath fails across drives ("C:x"); the filter gave no answer.
-        return "ValueError"
+    except (ValueError, OSError) as exc:
+        # The filter itself fails: across drives on Windows ("C:x"), or a name too long
+        # for realpath on Linux. It gave no answer, so there is nothing to compare.
+        return type(exc).__name__
     return None
 
 
@@ -64,11 +65,9 @@ def test_member_names_agree_with_the_data_filter(tmp_path: Path, seed: int) -> N
             refused += 1
             continue
         accepted += 1
-        assert verdict is None, (name, verdict)
-        if _plain(name):
+        assert verdict not in _REFUSALS, (name, verdict)
+        if _plain(name) and verdict is None:
             assert dest.joinpath(*parts) == Path(os.path.realpath(dest / name)), name
-        if verdict in _REFUSALS:
-            pytest.fail(f"filter refused {name!r} that member_parts accepted")
     assert accepted > 500 and refused > 500
 
 
