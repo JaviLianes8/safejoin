@@ -106,7 +106,7 @@ def test_links_are_absolute_and_examples_use_only_public_names(name: str) -> Non
     for target in re.findall(r"\]\(([^)]+)\)", text):
         assert target.startswith(("https://", "#")), target
     assert "safejoin._" not in text
-    assert "—" not in text
+    assert "\u2014" not in text
 
 
 def test_the_readme_states_the_windows_residue_of_safe_open() -> None:

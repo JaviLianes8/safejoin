@@ -151,3 +151,17 @@ def test_an_extended_unc_target_in_lower_case_is_another_share(tmp_path: Path) -
     with pytest.raises(TraversalError, match="another share"):
         safe_join(tmp_path, "unc", "f.txt")
     assert time.monotonic() - started < 5
+
+
+def test_the_scan_refuses_a_mailslot_as_text(tmp_path: Path) -> None:
+    from safejoin._archivefile import _is_file_spelling
+
+    name = "safejoin-" + uuid.uuid4().hex
+    for spelled in (
+        BACK * 2 + "localhost" + BACK + "mailslot" + BACK + name,
+        BACK * 2 + "?" + BACK + "UNC" + BACK + "localhost" + BACK + "MAILSLOT" + BACK + name,
+    ):
+        assert _is_file_spelling(spelled) is False
+        with pytest.raises(ValueError, match="not a regular file"):
+            scan_archive(spelled)
+    assert _is_file_spelling(str(tmp_path / "mailslot" / name)) is True
