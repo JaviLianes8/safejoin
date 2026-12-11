@@ -78,7 +78,9 @@ def test_a_missing_archive_names_the_reason_not_the_os_text(tmp_path: Path) -> N
     assert "Errno" not in message and "\n" not in message and len(message) < 200
 
 
-@pytest.mark.parametrize("content", [b"", b"MIT License\n\nCopyright\n" * 20])
+@pytest.mark.parametrize(
+    "content", [b"", b"MIT License\n\nCopyright\n" * 20], ids=["empty", "text"]
+)
 def test_a_file_that_is_no_archive_is_one_plain_line(tmp_path: Path, content: bytes) -> None:
     (tmp_path / "LICENSE").write_bytes(content)
     with pytest.raises(ValueError) as caught:
