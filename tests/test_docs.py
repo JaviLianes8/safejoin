@@ -20,7 +20,8 @@ _ROOT = Path(__file__).resolve().parent.parent
 _MODULES = ["safejoin"] + [
     f"safejoin.{info.name}" for info in pkgutil.iter_modules(safejoin.__path__)
 ]
-_DOCS = ["README.md", "GUIDE.md"]
+_DOCS = ["README.md", "GUIDE.md", "WINDOWS.md", "ARCHIVES.md", "UPGRADING.md"]
+_EXAMPLES = ["README.md", "GUIDE.md", "WINDOWS.md"]
 _PYCON = re.compile(r"```pycon\n(.*?)```", re.DOTALL)
 _SHELL = re.compile(r"```console\n(.*?)```", re.DOTALL)
 
@@ -51,7 +52,7 @@ def test_every_public_name_has_a_runnable_example(name: str) -> None:
         assert any(line.startswith(">>>") and name in line for line in lines), name
 
 
-@pytest.mark.parametrize("name", _DOCS)
+@pytest.mark.parametrize("name", _EXAMPLES)
 def test_every_pycon_example_runs(name: str) -> None:
     blocks = _PYCON.findall(_text(name))
     assert blocks

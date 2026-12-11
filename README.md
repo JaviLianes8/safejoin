@@ -154,7 +154,9 @@ check and a later plain `open()` of the returned path (use `safe_open`; on Windo
 refuses a junction swapped in after the check, but the open itself may already have
 reached the junction's target, see the guide), a link swapped in while a call is
 running, hard links on reads, and OEM code pages other than 437 and 850. The [guide](https://github.com/JaviLianes8/safejoin/blob/main/GUIDE.md)
-states the threat model and the guarantee of each mode; changes are in the
+states the threat model and the guarantee of each mode, with separate pages for
+[Windows naming rules](https://github.com/JaviLianes8/safejoin/blob/main/WINDOWS.md), [archives](https://github.com/JaviLianes8/safejoin/blob/main/ARCHIVES.md) and
+[upgrading from 0.2](https://github.com/JaviLianes8/safejoin/blob/main/UPGRADING.md); changes are in the
 [changelog](https://github.com/JaviLianes8/safejoin/blob/main/CHANGELOG.md).
 
 ## Background

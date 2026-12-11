@@ -107,6 +107,7 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 - `safejoin --version` and `python -m safejoin`.
 - Runnable examples in every public docstring, README and GUIDE, all run by the tests.
+- `WINDOWS.md`, `ARCHIVES.md` and `UPGRADING.md`, split out of the guide.
 - Ground truth recorded from the real operating system on Windows 11 and Linux, the
   public sources the rules come from, and the `tarfile` data filter as an oracle.
 
