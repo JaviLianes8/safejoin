@@ -138,7 +138,11 @@ def _case_sensitive_pair(root: Path) -> tuple[Path, Path]:
         pytest.skip("this system cannot turn on per-directory case sensitivity")
     base, sibling = root / "data", root / "DATA"
     base.mkdir()
-    sibling.mkdir()
+    try:
+        sibling.mkdir()
+    except FileExistsError:
+        # fsutil exits 0 even when it is refused (access denied on some folders).
+        pytest.skip("this folder refused per-directory case sensitivity")
     assert sorted(os.listdir(root)) == ["DATA", "data"]
     _sibling_through_junction(base, sibling)
     return base, sibling
