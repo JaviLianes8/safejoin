@@ -48,6 +48,13 @@ def test_a_link_target_through_an_earlier_symlink_is_reported(tmp_path: Path) ->
     assert problems == ["'e': its link target passes through an earlier symlink member"]
 
 
+def test_a_link_to_an_earlier_symlink_itself_is_reported(tmp_path: Path) -> None:
+    archive = _tar(tmp_path / "s.tar", ("dir", "d", ""), ("sym", "l", "d"), ("sym", "m", "l"))
+    count, problems = scan_archive(archive)
+    assert count == 3
+    assert problems == ["'m': its link target passes through an earlier symlink member"]
+
+
 def test_a_clean_tar_with_links_passes(tmp_path: Path) -> None:
     archive = _tar(
         tmp_path / "ok.tar",

@@ -12,7 +12,8 @@ import pytest
 
 from safejoin import TraversalError, is_within, safe_join, safe_link_target
 from safejoin._inside import relative_inside
-from safejoin._prescreen import _disk_path, prescreen
+from safejoin._landing import disk_path as _disk_path
+from safejoin._prescreen import prescreen
 from safejoin._scan import scan_archive
 from safejoin._winfinal import drive_is_remote
 

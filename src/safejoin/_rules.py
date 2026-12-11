@@ -103,13 +103,13 @@ def _problem(component: str, windows: bool) -> str | None:
     if len(component) > NAME_MAX // 4 and _too_long(component, windows):
         return f"is longer than the {NAME_MAX} units a file name may have"
     if windows:
-        return _windows_problem(component)
+        return windows_problem(component)
     if os.sep == "\\" and component[1:2] == ":":
         return "would be read as a drive"
     return None
 
 
-def _windows_problem(component: str) -> str | None:
+def windows_problem(component: str) -> str | None:
     """Return why a single component breaks Windows naming rules, or ``None``."""
     if component in ("", ".", ".."):
         return None

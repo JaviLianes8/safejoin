@@ -23,7 +23,7 @@ from safejoin import (
     safe_member_path,
     safe_open,
 )
-from safejoin._prescreen import _disk_path
+from safejoin._landing import disk_path as _disk_path
 from safejoin._scan import scan_archive
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows spellings")

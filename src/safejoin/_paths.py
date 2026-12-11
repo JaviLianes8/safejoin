@@ -17,11 +17,34 @@ from ._text import os_reason, quoted
 _NAME_SURROGATE = 0x20000000
 # ERROR_INVALID_NAME and ERROR_BAD_PATHNAME: Windows refuses the name itself.
 INVALID_NAME_ERRORS = (123, 161)
+_SEP = "\\"
+_EXTENDED = "\\\\?\\"
 
 
 def absolute(path: Path) -> Path:
-    """Lexically absolute and normalised: ``..`` collapsed, filesystem untouched."""
-    return Path(os.path.abspath(path))
+    """Lexically absolute and normalised: ``..`` collapsed, filesystem untouched.
+
+    Some Windows builds return an extended-length path from ``GetFullPathName``
+    with its ``..`` left in, so those are collapsed here, below the drive, the share
+    or the volume.
+    """
+    text = os.path.abspath(path)
+    if not text.startswith(_EXTENDED):
+        return Path(text)
+    body = text[4:]
+    unc = body[:4].upper() == "UNC" + _SEP
+    pieces = body.split(_SEP, 3 if unc else 1)
+    if len(pieces) < (4 if unc else 2):
+        return Path(text)
+    drive, rest = _EXTENDED + _SEP.join(pieces[:-1]), pieces[-1]
+    names: list[str] = []
+    for name in rest.split(_SEP):
+        if name == "..":
+            if names:
+                names.pop()
+        elif name not in ("", "."):
+            names.append(name)
+    return Path(drive + _SEP + _SEP.join(names))
 
 
 def _resolve(path: Path) -> Path:
@@ -35,25 +58,25 @@ def _resolve(path: Path) -> Path:
     """
     if sys.platform != "win32":
         return path.resolve()
-    parts = Path(os.path.abspath(path)).parts
-    depth = 1
+    full = absolute(path)
+    parts, depth = full.parts, 1
     while depth < len(parts):
         try:
             os.lstat(Path(*parts[: depth + 1]))
         except (FileNotFoundError, NotADirectoryError):
             break
         except (OSError, ValueError):
-            return path.resolve()
+            return full.resolve()
         depth += 1
     if depth >= len(parts):
-        return path.resolve()
+        return full.resolve()
     return Path(*parts[:depth]).resolve().joinpath(*parts[depth:])
 
 
 def resolved(path: Path, part: str | None = None) -> Path:
     """``Path.resolve()`` with loops and resolution failures reported as SymlinkError."""
     try:
-        return _resolve(path)
+        settled = _resolve(path)
     except OSError as exc:
         if exc.errno == errno.ENAMETOOLONG:
             message = f"{quoted(path)} is too long for this system"
@@ -62,6 +85,10 @@ def resolved(path: Path, part: str | None = None) -> Path:
     except (RuntimeError, ValueError) as exc:
         # ValueError: a path longer than Windows accepts at all.
         raise SymlinkError(f"cannot resolve {quoted(path)}: {os_reason(exc)}", part=part) from exc
+    if not settled.is_absolute():
+        # Python 3.10 can hand back a dangling link's rooted target without its drive.
+        raise SymlinkError(f"cannot resolve {quoted(path)} to a full path", part=part)
+    return settled
 
 
 def is_link(info: os.stat_result) -> bool:
@@ -134,23 +161,31 @@ def first_link_as_written(base: Path, steps: list[tuple[str, str]]) -> tuple[Pat
 
     ``lnk/../x`` checks ``lnk`` before stepping back, so a link that is only passed
     through still counts. Returns the link and the part it came from. Below a missing
-    component nothing exists, so ``lstat`` is skipped until a ``..`` climbs back out:
-    that keeps the walk linear in the number of components.
+    component nothing exists, so only the depth is counted until a ``..`` climbs back
+    out, and the existing directories are kept as a stack: every step costs the same,
+    so the walk is linear in the number of components.
     """
-    current, missing = canonical(base), 0
+    folders, missing = [canonical(base)], 0
     for name, part in steps:
         if name in ("", "."):
             continue
         if name == "..":
-            current, missing = current.parent, max(missing - 1, 0)
+            if missing:
+                missing -= 1
+            elif len(folders) > 1:
+                folders.pop()
+            else:
+                folders[0] = folders[0].parent
             continue
         if missing:
-            current, missing = current / name, missing + 1
+            missing += 1
             continue
-        info = lstat_step(current, name, part)
-        current = current / name
+        info = lstat_step(folders[-1], name, part)
+        current = folders[-1] / name
         if info is None:
             missing = 1
         elif is_link(info):
             return current, part
+        else:
+            folders.append(current)
     return None

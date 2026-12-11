@@ -8,14 +8,14 @@ import stat
 import sys
 from typing import IO
 
+from ._landing import disk_path
 from ._paths import is_link
-from ._prescreen import _disk_path
 from ._text import quoted
 
 
 def _is_file_spelling(path: str) -> bool:
     """False for a device, named pipe or mailslot path, decided from the text alone."""
-    disk = _disk_path(path)
+    disk = disk_path(path)
     if disk is None:
         return False
     drive = ntpath.splitdrive(disk)[0]
