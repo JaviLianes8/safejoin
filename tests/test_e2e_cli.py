@@ -8,6 +8,7 @@ against a real directory tree and real archives.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import venv
@@ -30,7 +31,28 @@ def _exe(env_dir: Path, name: str) -> Path:
 def cli(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Build a wheel, install it into a fresh venv and return the console script path."""
     pytest.importorskip("ensurepip", reason="this interpreter cannot create venvs with pip")
-    wheel_dir = tmp_path_factory.mktemp("safejoin-wheel")
+    given = os.environ.get("SAFEJOIN_WHEEL")
+    wheel_dir = Path(given).parent if given else tmp_path_factory.mktemp("safejoin-wheel")
+    if not given:
+        _build_wheel(wheel_dir)
+    wheels = [Path(given)] if given else sorted(wheel_dir.glob("safejoin-*.whl"))
+    assert len(wheels) == 1, wheels
+    env_dir = tmp_path_factory.mktemp("safejoin-e2e-venv")
+    venv.create(env_dir, with_pip=True)
+    python = _exe(env_dir, "python")
+    subprocess.run(
+        [str(python), "-m", "pip", "install", "--quiet", "--no-deps", str(wheels[0])],
+        check=True,
+        capture_output=True,
+        timeout=600,
+    )
+    script = _exe(env_dir, "safejoin")
+    assert script.is_file(), f"console script was not installed at {script}"
+    return script
+
+
+def _build_wheel(wheel_dir: Path) -> None:
+    """Build the wheel from this checkout (set SAFEJOIN_WHEEL to test a built one)."""
     subprocess.run(
         [
             sys.executable,
@@ -46,20 +68,6 @@ def cli(tmp_path_factory: pytest.TempPathFactory) -> Path:
         capture_output=True,
         timeout=600,
     )
-    wheels = sorted(wheel_dir.glob("safejoin-*.whl"))
-    assert len(wheels) == 1, wheels
-    env_dir = tmp_path_factory.mktemp("safejoin-e2e-venv")
-    venv.create(env_dir, with_pip=True)
-    python = _exe(env_dir, "python")
-    subprocess.run(
-        [str(python), "-m", "pip", "install", "--quiet", "--no-deps", str(wheels[0])],
-        check=True,
-        capture_output=True,
-        timeout=600,
-    )
-    script = _exe(env_dir, "safejoin")
-    assert script.is_file(), f"console script was not installed at {script}"
-    return script
 
 
 def _run(cli: Path, *args: str) -> subprocess.CompletedProcess[str]:
