@@ -25,8 +25,10 @@ Checked on 2026-12-11 against the current releases, by running them:
 - `tarfile`'s PEP 706 `data` filter covers tar extraction only, strips a leading `/`
   instead of refusing it, and knows nothing of Windows names. `safejoin` agrees with
   it everywhere it refuses (`tests/test_oracle_tarfile.py`) and is stricter beyond.
-- `safejoin` also opens files without a window for a link swapped in after the
-  check (`safe_open`), and audits whole zip and tar files (`safejoin scan`).
+- `safejoin` also opens files so that a link swapped in after the check is refused
+  (`safe_open`: on POSIX nothing outside the base is opened; on Windows the open itself
+  may reach the link's target before the handle is refused, see the guide), and audits
+  whole zip and tar files (`safejoin scan`).
 
 ## Install
 
@@ -119,6 +121,13 @@ Error messages quote at most 60 characters of any input; `.part` keeps it whole.
 - Absolute and rooted parts: `/etc`, `\Windows`, `C:\x`, drive-relative `C:x`, UNC
   `\\host\share` and `//host/share`, device paths `\\?\` and `\\.\`.
 - NUL bytes, in every mode and on every platform.
+- A name longer than a file name may be (255 UTF-16 code units on Windows or under
+  Windows rules, 255 bytes elsewhere), whether or not its parent directory exists.
+- On Windows, a component that reads as a drive (`a/C:x`), even with
+  `windows_rules=False`: path joining would restart there. `is_within` answers
+  `False` for such a target.
+- An archive member that lands on the base itself (after a link `d` -> `.`):
+  extracting it would replace the base.
 - On Windows by default, and anywhere with `windows_rules=True`: device names
   (`CON`, `nul.txt`, `COM1`, `COM` with a superscript digit, `CONIN$`), alternate data
   streams, names ending in a dot or space, characters Windows forbids, and look-alikes
@@ -132,7 +141,9 @@ Error messages quote at most 60 characters of any input; `.part` keeps it whole.
 - A link to a directory whose name differs from the base only in letter case (another
   directory on a case-sensitive folder, or a look-alike such as the Kelvin sign that
   NTFS keeps apart): in resolved mode "inside" means the same directory as the base,
-  checked with `os.stat`, not a name that compares equal.
+  checked with `os.stat`, not a name that compares equal. The other way round, a base
+  written as `\\localhost\D$\...` or a volume GUID path contains a link inside it
+  written `D:\...`.
 - On Windows, a stream of a symlink or junction (`link:stream`), even with
   `windows_rules=False`: Windows would follow the link and open the stream of its
   target.

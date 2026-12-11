@@ -14,7 +14,11 @@ This guide states what each function promises, in which mode, and what it does n
   holds for link targets: a target written through another spelling of the base (a
   junction to it, an 8.3 short name, a `\\?\Volume{...}\` path) is inside, because
   each directory on the way is compared with the base by `os.stat`. A target on a
-  remote share other than the base's own is outside, without the share being contacted. Text cannot decide it:
+  remote share other than the base's own is outside, without the share being contacted.
+  The last check, after `Path.resolve()`, is by identity as well: a base written
+  `\\localhost\D$\...` or as a volume GUID path stays so when resolved, while a link
+  inside it to `D:\...` resolves to that spelling, so each leading directory of the
+  resolved path is compared with the base by `os.stat`. Text cannot decide it:
   NTFS folders can be case-sensitive, and NTFS does not fold case as Python does (it
   keeps `k` and the Kelvin sign U+212A apart). Lexical mode never asks the OS: on
   Windows paths it ignores the case of ASCII letters only, every other character must
@@ -25,8 +29,8 @@ This guide states what each function promises, in which mode, and what it does n
 | Error | `reason` | Raised for |
 | --- | --- | --- |
 | `AbsolutePartError` | `absolute` | an absolute or rooted part, a drive, UNC or device path |
-| `TraversalError` | `escape` | `..` above the base, a result or link target outside it |
-| `InvalidPartError` | `invalid` | NUL, Windows names and characters, a name the OS refuses or finds too long, a non-file for `safe_open` |
+| `TraversalError` | `escape` | `..` above the base, a result or link target outside it, an archive member that lands on the base itself |
+| `InvalidPartError` | `invalid` | NUL, Windows names and characters, a component over 255 units or read as a drive, a name the OS refuses, a non-file for `safe_open` |
 | `SymlinkError` | `symlink` | a link refused by `symlinks="deny"`, a loop, a link that cannot be read or verified |
 | `ValueError` | | a bad `symlinks` value or `safe_open` mode or newline |
 | `LookupError` | | an unknown `encoding` or `errors` for `safe_open` |
@@ -57,9 +61,14 @@ escape 1006 True
      rules that means a leading `/`. On Windows, or with `windows_rules=True`, it also
      means a drive (`C:`, `C:x`), a leading `\`, UNC (`\\host\share`, `//host/share`)
      and device paths (`\\?\`, `\\.\`);
+   - a component longer than a file name may be raises `InvalidPartError`, whether or
+     not its parent exists: 255 UTF-16 code units on Windows or under Windows rules,
+     255 bytes in the file system encoding elsewhere (the limit of NTFS, ext4, APFS);
    - under Windows rules each component is checked for device names, forbidden
      characters (including `:`, so alternate data streams), a trailing dot or space,
-     and look-alike characters (see below), raising `InvalidPartError`.
+     and look-alike characters (see below), raising `InvalidPartError`. On Windows
+     without them, a component that reads as a drive (`a/C:x`, `a/c:`) still raises
+     `InvalidPartError`: Windows path joining restarts at a drive.
 3. Components are counted lexically. A `..` that would climb above the base raises
    `TraversalError`, even if later parts come back down (`../base/x`). This matters
    when the base itself is a symlink: the OS would climb from the link's target.
@@ -89,11 +98,12 @@ escape 1006 True
    sees the links as they are during the call: one swapped in by a concurrent writer
    between the walk and the resolve is not covered. Then base and joined path are resolved
    with `Path.resolve()`, which follows symlinks and junctions, including dangling ones.
-   The result must be inside the resolved base, and every existing component below the
+   The result must be inside the resolved base (by `os.stat` when its spelling of the
+   base differs, see "inside"), and every existing component below the
    base is checked again with `lstat`: if one is still a link, the resolution did not
    finish (a loop, an over-long path) and `SymlinkError` is raised. A component that
-   cannot be inspected raises `SymlinkError`, or `InvalidPartError` when Windows refuses
-   the name itself (for example, longer than 255 characters). A link that leads outside
+   cannot be inspected raises `SymlinkError`, or `InvalidPartError` when the OS refuses
+   the name itself. A link that leads outside
    raises `TraversalError`.
 
 The returned path is absolute: resolved in resolved mode, lexical otherwise.
@@ -210,7 +220,9 @@ from its target, not from `a`.
 
 That lexical view cannot see links created by earlier members, so at extraction time
 use `safe_member_path` for every write and `safe_link_target` for every link. Both
-resolve against what is already on disk, the way PEP 706's `data` filter does.
+resolve against what is already on disk, the way PEP 706's `data` filter does. Both
+refuse a member that lands on the base itself (after an earlier link `d` -> `.`, a
+member `d`) with `TraversalError`, because extracting it would replace the base.
 `safejoin scan` runs these checks over a whole zip or tar file without extracting it.
 It also reports device and FIFO members, symlinks to the archive root, any member or
 link target whose path passes through an earlier symlink member (after a symlink
@@ -222,7 +234,11 @@ Unicode normalisation, as Windows and macOS would once the archive is extracted,
 name: once one member is reported, treat the whole archive as unsafe, because what
 later members reach on disk may differ. Only a regular file is read, so a FIFO or a
 device is refused without blocking, and a file that is not a zip or tar archive gives
-one line saying so.
+one line saying so. On Windows, where `os.stat` opens what it looks at, the archive
+path is never opened or followed before it is known to be a regular file: a device or
+pipe spelling (`\\.\pipe\x`, `\\?\pipe\x`, `\\host\pipe\x`) is refused from its text, and
+`lstat` refuses a symlink or junction instead of following it. On POSIX `stat` opens
+nothing, so a symlink to a regular archive is followed.
 
 ## What safejoin does not do
 
@@ -236,6 +252,9 @@ one line saying so.
   names to one file. In resolved mode that never moves a path outside the base,
   because containment is checked on the directory itself, but deny lists keyed on
   names are not reliable there. `is_within(..., resolve=False)` compares text only.
+- On Python 3.10, `Path.resolve()` keeps `..` in a path written with the `\\?\`
+  prefix, so with such a base a part that steps back with `..` is refused even when it
+  stays inside (safe, but stricter than on 3.11 and later).
 
 ## Upgrading from 0.2
 
@@ -261,10 +280,19 @@ The public names, parameters and defaults are unchanged. What changed in 1.0.0:
   `windows_rules=False`; 0.2 returned a path that wrote into the link's target;
 - `is_within(..., resolve=False)` on Windows ignores the case of ASCII letters only
   (0.2 lower-cased every character);
-- a name too long for the OS raises `InvalidPartError` on every platform (0.2 raised
-  `SymlinkError` on Linux);
+- a component longer than 255 units raises `InvalidPartError` on every platform,
+  whether or not its parent exists (0.2 raised `SymlinkError` on Linux, and returned
+  a path when the parent was missing);
+- on Windows a part with a component that reads as a drive (`a/C:x`) is refused even
+  with `windows_rules=False`, and `is_within` answers `False` for such a target;
+- `safe_member_path` and `safe_link_target` refuse a member that lands on the base
+  itself, and `safe_link_target` checks the member's own path as `safe_member_path`
+  does;
+- a base written as an administrative share or a volume GUID path contains links
+  inside it written in the local spelling (0.2 refused them);
 - `safejoin scan` also reports symlink chains that differ only in case, refuses
-  anything but a regular file without blocking, and reports a file that is not an
-  archive in one line;
+  anything but a regular file without blocking (on Windows also a symlink or junction
+  to the archive, and pipe or device paths, without opening them), and reports a file
+  that is not an archive in one line;
 - the command line writes results on stdout in the file system encoding, so a piped
   path is the real one, and has `--version` and `python -m safejoin`.

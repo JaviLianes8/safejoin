@@ -30,12 +30,25 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
   `SymlinkError` even with `windows_rules=False`. `lstat` of such a name finds nothing,
   so the link was never seen, and Windows wrote the stream into the link's target;
   `safe_open` also left an empty stream there before refusing.
+- On Windows, `safejoin scan` no longer opens what it was given before knowing it is
+  a regular file: `os.stat` of a named pipe path (`\\.\pipe\x`, `\\localhost\pipe\x`)
+  or of a symlink to one connected to the pipe. Pipe and device spellings are refused
+  from their text, and a symlink or junction is refused with `lstat`, not followed.
+- On Windows, a component that reads as a drive inside untrusted input (`a/C:x`, or
+  `base\..\C:\x` given to `is_within`) is refused even with `windows_rules=False`:
+  path joining restarted at the drive, so `is_within` could answer `True` for it.
 - `safejoin scan` compares names in symlink chains ignoring case and normalisation,
   so a chain such as `A` -> `..` then `a/X` -> `..` is reported, as Windows and
   macOS would follow it once extracted.
 
 ### Changed
 
+- `safe_member_path` and `safe_link_target` refuse a member that lands on the base
+  itself (after a link `d` -> `.`), as PEP 706's `data` filter does; `safe_link_target`
+  also checks the member's own path the way `safe_member_path` does.
+- The final containment check after resolving is by `os.stat` identity too: a base
+  written as `\\localhost\D$\...` or as a volume GUID path contains a link inside it
+  written `D:\...`. It was refused.
 - On Windows, a link target written through another spelling of the base (a junction
   to it, an 8.3 short name, a volume GUID path) is inside: each directory on the way is
   compared with the base by `os.stat`. It was refused.
@@ -57,8 +70,12 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 ### Fixed
 
-- A name too long for the OS raised `SymlinkError` on Linux; it is `InvalidPartError`
-  on every platform.
+- A component longer than a file name may be (255 UTF-16 code units on Windows or
+  under Windows rules, 255 bytes elsewhere) raises `InvalidPartError` from
+  `check_part`, on every platform and whether or not its parent exists. Before, Linux
+  raised `SymlinkError`, and a missing parent let the name through.
+- A `TypeError` for a value that is not a path quoted its type name whole; it is cut
+  like any other input.
 - `safejoin scan` quoted zip, tar and OS error text at up to 120 characters, or whole
   for a missing file; it now keeps it to 60 and reduces OS errors to their reason.
 

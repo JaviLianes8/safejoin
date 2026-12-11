@@ -106,3 +106,10 @@ def test_links_are_absolute_and_examples_use_only_public_names(name: str) -> Non
         assert target.startswith(("https://", "#")), target
     assert "safejoin._" not in text
     assert "—" not in text
+
+
+def test_the_readme_states_the_windows_residue_of_safe_open() -> None:
+    why = _text("README.md").split("## Why another one", 1)[1].split("## Install", 1)[0]
+    assert "without a window" not in why
+    claim = why[why.index("`safejoin` also opens files") :]
+    assert "on Windows the open itself" in " ".join(claim.split())
