@@ -26,6 +26,9 @@ _FORBIDDEN = frozenset('<>:"|?*') | frozenset(chr(code) for code in range(32))
 # that later passes the name through a narrow "A" API would see a separator.
 _BEST_FIT_SEPARATORS = frozenset("\u00a5\u00b4\u0589\u2044\u20a9\u2215\u2216\u2236")
 _NORMALISED_DANGER = frozenset('/\\:<>"|?*')
+# NTFS, ext4, APFS and the other common file systems cap one name at 255 units:
+# UTF-16 code units on Windows, bytes in the file system encoding elsewhere.
+NAME_MAX = 255
 
 
 def plain_text(value: object, what: str) -> str:
@@ -34,7 +37,10 @@ def plain_text(value: object, what: str) -> str:
     A ``str`` subclass could override ``split`` or ``replace``, and a path-like
     object could answer differently on each call; both are read exactly once here.
     """
-    text = os.fspath(value)  # type: ignore[call-overload]
+    try:
+        text = os.fspath(value)  # type: ignore[call-overload]
+    except TypeError:
+        text = value  # os.fspath quotes the type name whole; say it once, cut
     if not isinstance(text, str):
         raise TypeError(f"{what} must be str or os.PathLike[str], not {type_name(text)}")
     return str.__str__(text)
@@ -64,9 +70,43 @@ def is_rooted(part: str, windows: bool) -> bool:
     return False
 
 
+def inner_drive(path: str) -> bool:
+    """True when a component after the path's own anchor reads as a drive (``a\\C:\\x``).
+
+    Windows path joining restarts at such a component, so ``base\\..\\C:\\x`` could
+    end up on another drive once resolved.
+    """
+    rest = ntpath.splitdrive(path)[1]
+    return any(name[1:2] == ":" for name in rest.replace("/", "\\").split("\\"))
+
+
+def _too_long(component: str, windows: bool) -> bool:
+    if (windows or os.sep == "\\") and len(component.encode("utf-16-le", "surrogatepass")) > (
+        2 * NAME_MAX
+    ):
+        return True
+    if os.sep != "/":
+        return False
+    try:
+        return len(os.fsencode(component)) > NAME_MAX
+    except UnicodeEncodeError:
+        return False  # not a name this OS can take at all; the walk reports that
+
+
 def _reserved(component: str) -> bool:
     stem = component.split(".", 1)[0].rstrip(" ")
     return stem.upper() in RESERVED_NAMES
+
+
+def _problem(component: str, windows: bool) -> str | None:
+    """Why one component is refused, or ``None``: its length, then the Windows rules."""
+    if len(component) > NAME_MAX // 4 and _too_long(component, windows):
+        return f"is longer than the {NAME_MAX} units a file name may have"
+    if windows:
+        return _windows_problem(component)
+    if os.sep == "\\" and component[1:2] == ":":
+        return "would be read as a drive"
+    return None
 
 
 def _windows_problem(component: str) -> str | None:
@@ -95,9 +135,12 @@ def check_part(part: str | os.PathLike[str], *, windows_rules: bool | None = Non
 
     Raises ``InvalidPartError`` for a NUL byte, ``AbsolutePartError`` for a part that
     is absolute or rooted (``/etc``, ``C:\\x``, ``C:x``, ``\\\\host\\share``,
-    ``\\\\?\\...``), and, when Windows rules apply, ``InvalidPartError`` for any
-    component that is a device name, an alternate data stream, ends in a dot or a
-    space, or holds a forbidden or look-alike character. ``..`` is not refused here:
+    ``\\\\?\\...``), and ``InvalidPartError`` for a component longer than a file
+    name may be (255 UTF-16 code units on Windows or under Windows rules, 255 bytes in
+    the file system encoding elsewhere). When Windows rules apply, ``InvalidPartError``
+    also covers any component that is a device name, an alternate data stream, ends in
+    a dot or a space, or holds a forbidden or look-alike character; on Windows without
+    them, a component that reads as a drive (``a/C:x``). ``..`` is not refused here:
     it is legal inside the base and ``safe_join`` decides where it lands.
 
     >>> check_part("photos/cat.png")
@@ -116,10 +159,8 @@ def check_part(part: str | os.PathLike[str], *, windows_rules: bool | None = Non
     windows = windows_rules_default(windows_rules)
     if is_rooted(text, windows):
         raise AbsolutePartError(f"untrusted part {quoted(text)} is absolute or rooted", part=text)
-    if not windows:
-        return
-    for component in split_components(text, True):
-        problem = _windows_problem(component)
+    for component in split_components(text, windows):
+        problem = _problem(component, windows)
         if problem is not None:
             raise InvalidPartError(
                 f"untrusted part {quoted(text)}: component {quoted(component)} {problem}", part=text

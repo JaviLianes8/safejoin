@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from ._errors import AbsolutePartError, InvalidPartError, SymlinkError, TraversalError
-from ._inside import contains
+from ._inside import resolved_inside
 from ._join import StrPath, SymlinkPolicy, safe_join
 from ._paths import first_link_below, resolved
 from ._prescreen import prescreen
@@ -68,7 +68,9 @@ def safe_member_path(
     """Return where member ``name`` may be extracted under ``base``, or raise.
 
     ``member_parts(name)`` then ``safe_join`` with Windows rules on, so a link created
-    on disk by an earlier member is followed and checked too.
+    on disk by an earlier member is followed and checked too. In resolved mode a
+    member that lands on the base itself (after a link ``d`` -> ``.``) raises
+    ``TraversalError``: extracting it would replace the base, as PEP 706 also refuses.
 
     >>> safe_member_path("extract", "docs/readme.txt", resolve=False).name
     'readme.txt'
@@ -77,9 +79,12 @@ def safe_member_path(
     ...
     safejoin.AbsolutePartError: member name '/etc/passwd' is absolute or rooted
     """
-    return safe_join(
+    path = safe_join(
         base, *member_parts(name), resolve=resolve, symlinks=symlinks, windows_rules=True
     )
+    if resolve and resolved_inside(resolved(Path(plain_text(base, "base"))), path) == ():
+        raise TraversalError(f"member name {quoted(name)} lands on the base itself", part=name)
+    return path
 
 
 def link_target_parts(member_name: str, target: str, *, hard: bool = False) -> tuple[str, ...]:
@@ -126,10 +131,10 @@ def link_target_parts(member_name: str, target: str, *, hard: bool = False) -> t
 def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool = False) -> Path:
     """Check a link target against what is already on disk and return where it points.
 
-    Runs ``link_target_parts`` first, then resolves the target from the real,
-    resolved location of the member's directory (or of ``base`` for a hard link), the
-    way PEP 706's ``data`` filter does, and refuses it unless it lands inside the
-    resolved base with no unresolved link left below it.
+    Runs ``link_target_parts``, and ``safe_member_path`` for the member itself, then
+    resolves the target from the real, resolved location of the member's directory (or
+    of ``base`` for a hard link), the way PEP 706's ``data`` filter does, and refuses it
+    unless it lands inside the resolved base with no unresolved link left below it.
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as base:
@@ -140,6 +145,7 @@ def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool
     member_name, target = _screen(member_name, "member name"), _screen(target, "link target")
     link_target_parts(member_name, target, hard=hard)
     base_text = plain_text(base, "base")
+    safe_member_path(base_text, member_name)
     safe_base = resolved(Path(base_text))
     member = member_parts(member_name)
     if hard or len(member) == 1:
@@ -155,7 +161,7 @@ def safe_link_target(base: StrPath, member_name: str, target: str, *, hard: bool
                 f"link target {quoted(target)} could not be fully resolved: {exc}", part=target
             ) from exc
     landing = resolved(landing, target)
-    if not contains(safe_base, landing, on_disk=True):
+    if resolved_inside(safe_base, landing) is None:
         raise TraversalError(
             f"link target {quoted(target)} lands at {quoted(landing)}, outside base", part=target
         )

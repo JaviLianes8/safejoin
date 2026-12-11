@@ -69,3 +69,32 @@ def relative_inside(
 def contains(base: PurePath, target: PurePath, *, on_disk: bool = False) -> bool:
     """True when target equals base or lies below it (see ``relative_inside``)."""
     return relative_inside(base, target, on_disk=on_disk) is not None
+
+
+def resolved_inside(base: PurePath, target: PurePath) -> tuple[str, ...] | None:
+    """``relative_inside(on_disk=True)`` for a target ``resolve()`` returned, by identity.
+
+    One directory can come back from ``resolve()`` spelled two ways: a base written
+    ``\\\\localhost\\D$\\x`` or on a mapped drive stays so, while a link inside it to
+    ``D:\\x\\sub`` resolves to the local spelling. When the text does not match, each
+    leading directory of the target is compared with the base by ``os.stat``. Callers
+    pass only paths whose links were already followed to a local disk (on Windows the
+    prescreen proved it), so no ``stat`` here reaches a pipe or another share.
+    """
+    names = relative_inside(base, target, on_disk=True)
+    if names is not None:
+        return names
+    try:
+        home = os.stat(base)
+    except (OSError, ValueError):
+        return None
+    parts = canonical(target).parts
+    for depth in range(1, len(parts) + 1):
+        try:
+            info = os.stat(type(target)(*parts[:depth]))
+        except (OSError, ValueError):
+            return None
+        if os.path.samestat(info, home):
+            rest = parts[depth:]
+            return None if ".." in rest else rest
+    return None

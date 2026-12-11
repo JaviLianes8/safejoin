@@ -5,7 +5,6 @@ from __future__ import annotations
 import lzma
 import os
 import stat
-import sys
 import tarfile
 import unicodedata
 import zipfile
@@ -14,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import IO
 
 from ._archive import link_target_parts, member_parts
+from ._archivefile import open_regular
 from ._errors import UnsafePathError
 from ._text import brief, quoted
 
@@ -38,25 +38,6 @@ class _Entry:
     hard: bool = False
     special: bool = False
     problem: str | None = None
-
-
-def _open_regular(text: str) -> IO[bytes]:
-    """Open the archive only if it is a regular file: a FIFO or a device would block."""
-    if not stat.S_ISREG(os.stat(text).st_mode):
-        raise ValueError(f"cannot read {quoted(text)}: not a regular file")
-    if sys.platform == "win32":
-        fd = os.open(text, os.O_RDONLY | os.O_BINARY)
-    else:
-        fd = os.open(text, os.O_RDONLY | os.O_NONBLOCK)
-    try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError(f"cannot read {quoted(text)}: not a regular file")
-        if sys.platform != "win32":
-            os.set_blocking(fd, True)
-    except BaseException:
-        os.close(fd)
-        raise
-    return os.fdopen(fd, "rb")
 
 
 def _zip_entries(handle: IO[bytes]) -> list[_Entry]:
@@ -161,11 +142,12 @@ def scan_archive(path: str | os.PathLike[str]) -> tuple[int, list[str]]:
     normalisation, as an extracting filesystem may), and zip members whose local
     header does not match the central directory. Nothing is extracted or written.
     Raises ``ValueError`` when the file is not a regular file or not a readable zip
-    or tar archive.
+    or tar archive. Only a regular file is opened: on Windows a pipe or device path is
+    refused from its spelling and a symlink or junction is refused, not followed.
     """
     text = os.fspath(path)
     try:
-        with _open_regular(text) as handle:
+        with open_regular(text) as handle:
             if zipfile.is_zipfile(handle):
                 entries = _zip_entries(handle)
             else:

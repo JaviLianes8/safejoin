@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -123,3 +126,26 @@ def need_symlinks(tree: Tree) -> None:
 def need_junctions(tree: Tree) -> None:
     if not tree.junctions:
         pytest.skip("junctions exist only on Windows")
+
+
+@contextmanager
+def pipe_server(address: str) -> Iterator[list[int]]:
+    """A real named pipe server that counts every client that connects to it."""
+    from multiprocessing.connection import Client, Listener
+
+    count, stop = [0], threading.Event()
+    with Listener(address, family="AF_PIPE") as listener:
+
+        def serve() -> None:
+            while True:
+                listener.accept().close()
+                if stop.is_set():
+                    return
+                count[0] += 1
+
+        server = threading.Thread(target=serve, daemon=True)
+        server.start()
+        yield count
+        stop.set()
+        Client(address, family="AF_PIPE").close()
+        server.join(timeout=10)

@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Literal, Union
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
-from ._inside import contains
+from ._inside import contains, resolved_inside
 from ._paths import absolute, first_link_as_written, first_link_below, resolved
 from ._prescreen import prescreen
-from ._rules import check_part, plain_text, split_components, windows_rules_default
+from ._rules import check_part, inner_drive, plain_text, split_components, windows_rules_default
 from ._text import quoted
 
 StrPath = Union[str, "os.PathLike[str]"]
@@ -54,7 +54,11 @@ def _settle(base: Path, safe_base: Path, path: Path, resolve: bool) -> Path:
     if resolve and sys.platform == "win32":
         prescreen(base, safe_base, lexical, None)
     settled = resolved(path) if resolve else lexical
-    if not contains(safe_base, settled, on_disk=resolve):
+    if resolve:
+        inside = resolved_inside(safe_base, settled) is not None
+    else:
+        inside = contains(safe_base, settled)
+    if not inside:
         raise TraversalError(f"joined path {quoted(settled)} escapes base {quoted(safe_base)}")
     if resolve:
         left = first_link_below(safe_base, settled)
@@ -148,7 +152,8 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
     outside. On Windows each link is read before anything is resolved, so a link to a
     device or to a share other than the base's is outside without being opened.
     With ``resolve=False`` the comparison is lexical and never touches the
-    filesystem. A NUL byte in either path makes the answer ``False``.
+    filesystem. A NUL byte in either path makes the answer ``False``, and so on Windows
+    does a target with a drive after its start (``base\\..\\C:\\x``), in both modes.
 
     >>> is_within("/srv/data", "/srv/data/a/../b", resolve=False)
     True
@@ -157,6 +162,8 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
     """
     base_text, target_text = plain_text(base, "base"), plain_text(target, "target")
     if "\x00" in base_text or "\x00" in target_text:
+        return False
+    if sys.platform == "win32" and inner_drive(target_text):
         return False
     lexical = absolute(Path(target_text))
     if not resolve:
@@ -168,7 +175,7 @@ def is_within(base: StrPath, target: StrPath, *, resolve: bool = True) -> bool:
         if sys.platform == "win32":
             prescreen(Path(base_text), safe_base, lexical, None)
         safe_target = resolved(Path(target_text))
-        if not contains(safe_base, safe_target, on_disk=True):
+        if resolved_inside(safe_base, safe_target) is None:
             return False
         return first_link_below(safe_base, safe_target) is None
     except (SymlinkError, TraversalError, InvalidPartError):

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import IO, Any, overload
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
-from ._inside import canonical, relative_inside
+from ._inside import canonical, resolved_inside
 from ._join import StrPath, SymlinkPolicy, safe_join
 from ._modes import OpenBinaryMode, OpenTextMode, check_text_args, open_flags
 from ._paths import resolved
@@ -34,7 +34,7 @@ if sys.platform == "win32":
         fd = os.open(path, flags | os.O_NOINHERIT | os.O_BINARY, perms)
         try:
             final = Path(final_path(fd))
-            if relative_inside(safe_base, final, on_disk=True) is None:
+            if resolved_inside(safe_base, final) is None:
                 raise TraversalError(
                     f"opened file {quoted(final)} is outside base {quoted(safe_base)}", part=part
                 )
@@ -69,7 +69,7 @@ else:
     def _platform_open(
         safe_base: Path, path: Path, flags: int, perms: int, policy: str, part: str | None
     ) -> int:
-        names = relative_inside(safe_base, path, on_disk=True) or ()
+        names = resolved_inside(safe_base, path) or ()
         walk = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
         fd = os.open(safe_base, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
@@ -182,7 +182,7 @@ def safe_open(
     path = safe_join(base_text, *texts, symlinks=symlinks, windows_rules=windows_rules)
     part = texts[-1] if texts else None
     safe_base = resolved(Path(base_text))
-    if not relative_inside(safe_base, path, on_disk=True) or path.is_dir():
+    if not resolved_inside(safe_base, path) or path.is_dir():
         raise InvalidPartError(f"{quoted(path)} is a directory, not a file", part=part)
     fd = _platform_open(safe_base, path, flags, permissions, symlinks, part)
     try:

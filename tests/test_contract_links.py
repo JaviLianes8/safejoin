@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import os
 import sys
-import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
-from conftest import can_symlink, make_junction
+from conftest import can_symlink, make_junction, pipe_server
 
 from safejoin import (
     UnsafePathError,
@@ -48,29 +46,6 @@ def _spellings(path: Path) -> dict[str, str]:
     return names
 
 
-@contextmanager
-def _pipe(address: str) -> Iterator[list[int]]:
-    """A real named pipe server that counts every client that connects to it."""
-    from multiprocessing.connection import Client, Listener
-
-    count, stop = [0], threading.Event()
-    with Listener(address, family="AF_PIPE") as listener:
-
-        def serve() -> None:
-            while True:
-                listener.accept().close()
-                if stop.is_set():
-                    return
-                count[0] += 1
-
-        server = threading.Thread(target=serve, daemon=True)
-        server.start()
-        yield count
-        stop.set()
-        Client(address, family="AF_PIPE").close()
-        server.join(timeout=10)
-
-
 def _refused(call: Callable[[], object]) -> None:
     try:
         result = call()
@@ -87,7 +62,7 @@ def test_no_public_function_connects_to_a_linked_pipe(tmp_path: Path) -> None:
     address = BACK * 2 + "." + BACK + "pipe" + BACK + "safejoin-" + uuid.uuid4().hex
     # Link first: os.symlink itself probes its target on Windows.
     os.symlink(address, base / "p")
-    with _pipe(address) as count:
+    with pipe_server(address) as count:
         for name, spelled in _spellings(base).items():
             for call in (
                 partial(safe_join, spelled, "p", "x"),

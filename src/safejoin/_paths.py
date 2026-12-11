@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from ._errors import InvalidPartError, SymlinkError, TraversalError
-from ._inside import canonical, relative_inside
+from ._inside import canonical, resolved_inside
 from ._text import os_reason, quoted
 
 # Reparse tags with this bit set are name surrogates: symlinks and junctions (mount
@@ -115,7 +115,7 @@ def first_link_below(base: Path, target: Path, part: str | None = None) -> Path 
     Components are checked with ``lstat`` from the base down and the walk stops at
     the first one that does not exist.
     """
-    parts = relative_inside(base, target, on_disk=True)
+    parts = resolved_inside(base, target)
     if parts is None:
         raise TraversalError(f"path {quoted(target)} is not inside base {quoted(base)}", part=part)
     current = canonical(base)
