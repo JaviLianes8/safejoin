@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import os
+import stat
 import sys
 import time
+import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
-from conftest import Tree, need_junctions
+from conftest import Tree, need_junctions, need_symlinks
 
 from safejoin import SymlinkError, TraversalError, is_within, safe_join
+from safejoin._archive import safe_link_target
 from safejoin._paths import canonical, relative_inside
 from safejoin._prescreen import _disk_path, prescreen
+from safejoin._scan import scan_archive
 
 
 def _stops_at_links(path: Path, part: str | None = None) -> Path:
@@ -88,3 +93,22 @@ def test_device_link_targets_have_no_disk_path() -> None:
 def test_the_prescreen_never_climbs_above_its_root(tmp_path: Path) -> None:
     with pytest.raises(TraversalError):
         prescreen(tmp_path, tmp_path, ("..", "x"), "p")
+
+
+def test_an_oversized_zip_link_target_is_not_trusted(tmp_path: Path) -> None:
+    archive = tmp_path / "long.zip"
+    with zipfile.ZipFile(archive, "w") as out:
+        info = zipfile.ZipInfo("link")
+        info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        out.writestr(info, "a/" * 2500)
+    count, problems = scan_archive(archive)
+    assert count == 1
+    assert len(problems) == 1
+    assert "oversized" in problems[0]
+
+
+def test_a_link_target_that_lands_outside_says_where(tree: Tree) -> None:
+    need_symlinks(tree)
+    os.symlink(".", tree.base / "a", target_is_directory=True)
+    with pytest.raises(TraversalError, match=r"lands at .*outside base"):
+        safe_link_target(tree.base, "a/l", "../x")
