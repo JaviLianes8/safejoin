@@ -146,3 +146,42 @@ def test_a_base_spelled_in_another_case_is_still_the_base(tmp_path: Path) -> Non
     path = safe_join(base, "x.txt")
     assert path.parent == (tmp_path / "Data").resolve()
     assert is_within(base, tmp_path / "data" / "x.txt") is True
+
+
+@windows_only
+def test_each_layer_refuses_the_escapes_on_its_own(
+    tree: Tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    need_junctions(tree)
+    monkeypatch.setattr("safejoin._join.first_link_below", lambda *args: None)
+    with pytest.raises(SymlinkError):
+        safe_join(tree.base, "junc:evil", windows_rules=False)
+    base, sibling = tmp_path / "pak", tmp_path / "pa\u212a"
+    base.mkdir()
+    sibling.mkdir()
+    _sibling_through_junction(base, sibling)
+    monkeypatch.setattr("safejoin._join.prescreen", lambda *args: None)
+    with pytest.raises(UnsafePathError):
+        safe_join(base, "j", "secret.txt")
+
+
+def test_only_a_case_variant_of_the_base_is_asked_to_the_os(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pathlib import PureWindowsPath
+
+    from safejoin._inside import relative_inside
+
+    asked: list[object] = []
+
+    def recording_stat(path: object, *args: object, **kwargs: object) -> os.stat_result:
+        asked.append(path)
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(os, "stat", recording_stat)
+    base = PureWindowsPath("C:/data")
+    for target in ("//host/share/x", "D:/data/x", "C:/other/x"):
+        assert relative_inside(base, PureWindowsPath(target), on_disk=True) is None
+    assert asked == []
+    assert relative_inside(base, PureWindowsPath("C:/DATA/x"), on_disk=True) is None
+    assert len(asked) == 1
