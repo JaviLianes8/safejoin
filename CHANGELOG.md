@@ -13,6 +13,21 @@ parameters, defaults, error classes and `reason` tags, and the `safejoin` comman
 with `check`, `within`, `member` and `scan`. They will not change incompatibly before
 2.0.
 
+### Security
+
+- Resolved mode decides whether a path is inside the base by the directory itself
+  (`os.stat`), not by comparing lower-cased text. On Windows a junction to a sibling
+  whose name differs from the base only in case (a case-sensitive folder, or `pak`
+  next to `pa` + Kelvin sign, which NTFS keeps apart) passed as inside in
+  `safe_join`, `safe_open`, `safe_member_path` and `is_within`; it is now refused.
+- On Windows, a stream of a symlink or junction (`link:stream`) is refused with
+  `SymlinkError` even with `windows_rules=False`. `lstat` of such a name finds nothing,
+  so the link was never seen, and Windows wrote the stream into the link's target;
+  `safe_open` also left an empty stream there before refusing.
+- `safejoin scan` compares names in symlink chains ignoring case and normalisation,
+  so a chain such as `A` -> `..` then `a/X` -> `..` is reported, as Windows and
+  macOS would follow it once extracted.
+
 ### Changed
 
 - Error messages quote at most 60 characters of any input or path, and OS error text
@@ -25,8 +40,18 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
   is typed by mode: `IO[str]` for text modes, `IO[bytes]` for binary modes.
 - The command line exits 130 on interrupt, exits 1 without a traceback when its output
   is closed, and cuts usage errors to 200 characters.
+- `is_within(..., resolve=False)` on Windows ignores the case of ASCII letters only.
+- The command line writes results in the file system encoding, so a path piped on
+  Windows is the real path rather than an escaped one, and says "1 member checked".
+- `safejoin scan` reads only regular files (a FIFO no longer blocks it) and reports
+  a file that is not an archive in one line.
 
 ### Fixed
+
+- A name too long for the OS raised `SymlinkError` on Linux; it is `InvalidPartError`
+  on every platform.
+- `safejoin scan` quoted zip, tar and OS error text at up to 120 characters, or whole
+  for a missing file; it now keeps it to 60 and reduces OS errors to their reason.
 
 - Quadratic time on long input: containment checks, `symlinks="deny"` with many
   parts, the Windows link prescreen and `safejoin scan` on deep member names are now
@@ -38,6 +63,7 @@ with `check`, `within`, `member` and `scan`. They will not change incompatibly b
 
 ### Added
 
+- `safejoin --version` and `python -m safejoin`.
 - Runnable examples in every public docstring, README and GUIDE, all run by the tests.
 - Ground truth recorded from the real operating system on Windows 11 and Linux, the
   public sources the rules come from, and the `tarfile` data filter as an oracle.

@@ -1,8 +1,8 @@
 # safejoin
 
 Join a trusted base directory with untrusted path parts (a URL segment, a form field,
-a zip or tar member name) and get back a path that is guaranteed to stay inside the
-base, or a typed error that names the offending part. Typed, zero dependencies, and
+a zip or tar member name) and get back a path that stays inside the base at the moment
+of the call, or a typed error that names the offending part. Typed, zero dependencies, and
 tested on the real filesystem with real symlinks and Windows junctions.
 
 ## The problem
@@ -88,10 +88,11 @@ $ safejoin within --lexical base base/a/../b  # exit 0
 inside
 ```
 
-`safejoin check BASE PART...` prints the safe absolute path, `--json` prints an object,
-`safejoin scan upload.zip` audits every member and link of a zip or tar file, and
-`safejoin --help` lists every option. Exit status: 0 safe, 1 unsafe or error, 130
-interrupted.
+`safejoin check BASE PART...` prints the safe absolute path (spelled exactly as the OS
+encodes file names, also through a pipe), `--json` prints an object, `safejoin scan
+upload.zip` audits every member and link of a zip or tar file, and `safejoin COMMAND
+--help` lists the options of a command. `python -m safejoin` runs the same tool and
+`--version` prints the version. Exit status: 0 safe, 1 unsafe or error, 130 interrupted.
 
 ## API
 
@@ -126,6 +127,13 @@ Error messages quote at most 60 characters of any input; `.part` keeps it whole.
 - Symlinks and junctions that lead outside the base (resolved mode), and every link
   below the base with `symlinks="deny"`. On Windows, links are read with `readlink`
   before resolving, so a link to a named pipe or a remote share is never opened.
+- A link to a directory whose name differs from the base only in letter case (another
+  directory on a case-sensitive folder, or a look-alike such as the Kelvin sign that
+  NTFS keeps apart): in resolved mode "inside" means the same directory as the base,
+  checked with `os.stat`, not a name that compares equal.
+- On Windows, a stream of a symlink or junction (`link:stream`), even with
+  `windows_rules=False`: Windows would follow the link and open the stream of its
+  target.
 
 Not covered, by design: URL decoding (decode once, then call it), races between the
 check and a later plain `open()` of the returned path (use `safe_open`), hard links

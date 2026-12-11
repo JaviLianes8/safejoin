@@ -7,8 +7,14 @@ This guide states what each function promises, in which mode, and what it does n
 - **base**: the directory you trust. It is never validated as untrusted input, but a
   NUL byte in it is refused.
 - **part**: an untrusted string (or `os.PathLike[str]`). Bytes are a `TypeError`.
-- **inside**: equal to the base or below it, after normalisation. Comparison is
-  case-insensitive on Windows and case-sensitive elsewhere.
+- **inside**: equal to the base or below it, after normalisation. In resolved mode
+  that is decided by the directory itself: a path whose leading components spell the
+  resolved base exactly is inside, and one that differs only in letter case is inside
+  only when `os.stat` reports the same directory as the base. Text cannot decide it:
+  NTFS folders can be case-sensitive, and NTFS does not fold case as Python does (it
+  keeps `k` and the Kelvin sign U+212A apart). Lexical mode never asks the OS: on
+  Windows paths it ignores the case of ASCII letters only, every other character must
+  match exactly, and it cannot know about a case-sensitive folder.
 
 ## Errors
 
@@ -16,10 +22,11 @@ This guide states what each function promises, in which mode, and what it does n
 | --- | --- | --- |
 | `AbsolutePartError` | `absolute` | an absolute or rooted part, a drive, UNC or device path |
 | `TraversalError` | `escape` | `..` above the base, a result or link target outside it |
-| `InvalidPartError` | `invalid` | NUL, Windows names and characters, a name the OS refuses, a non-file for `safe_open` |
+| `InvalidPartError` | `invalid` | NUL, Windows names and characters, a name the OS refuses or finds too long, a non-file for `safe_open` |
 | `SymlinkError` | `symlink` | a link refused by `symlinks="deny"`, a loop, a link that cannot be read or verified |
 | `ValueError` | | a bad `symlinks` value or `safe_open` mode or newline |
 | `LookupError` | | an unknown `encoding` or `errors` for `safe_open` |
+| `OSError` | | what `open()` itself raises once `safe_open` has validated the path: a missing parent directory (`FileNotFoundError`), no permission |
 | `TypeError` | | bytes or another non-text type where a path is expected |
 
 All four path errors subclass `UnsafePathError`, itself a `ValueError`. `part` holds the
@@ -60,6 +67,13 @@ escape 1006 True
    with `lstat`; a symlink or a junction raises `SymlinkError`, even when it points
    inside. Other Windows reparse points (cloud placeholders) are treated as ordinary
    files. This runs before anything is resolved.
+
+   On Windows, in every walk below the base (this one, the prescreen and the final
+   check of resolved mode), a component written `name:stream` is checked on `name`,
+   the file the stream belongs to: if `name` is a symlink or a junction the part is
+   refused with `SymlinkError`, whatever `windows_rules` says, because Windows would
+   follow the link and open the stream of its target. With Windows rules on, `:` is
+   refused earlier anyway.
 6. **Resolved mode** (`resolve=True`, default): on Windows, links below the base are
    first followed lexically with `readlink`, which opens only the link itself; a link
    whose target is outside the base (including a UNC share) raises `TraversalError` and
@@ -93,7 +107,7 @@ about 20 seconds on a 32,000 character missing path, `safe_join` a few milliseco
 
 | Mode | At the moment of the call, the returned path... |
 | --- | --- |
-| `resolve=True` | resolves inside the base through any links that exist |
+| `resolve=True` | resolves to the base directory itself or below it, through any links that exist |
 | `resolve=True, symlinks="deny"` | is inside and reaches no symlink or junction |
 | `resolve=False, symlinks="deny"` | is inside lexically and reaches no link |
 | `resolve=False` | is inside **lexically only**; a link below the base is not followed |
@@ -190,9 +204,16 @@ use `safe_member_path` for every write and `safe_link_target` for every link. Bo
 resolve against what is already on disk, the way PEP 706's `data` filter does.
 `safejoin scan` runs these checks over a whole zip or tar file without extracting it.
 It also reports device and FIFO members, symlinks to the archive root, any member or
-link target whose path passes through an earlier symlink member (a chain such as `d`
--> `.`, `d/l` -> `..`, then `l/x`), and zip members whose local header name differs
-from the central directory name (streaming unzip tools read the local one).
+link target whose path passes through an earlier symlink member (after a symlink
+member `d`, both a member `d/x` and a link to `d/x` are reported), and zip members
+whose local header name differs from the central directory name (streaming unzip
+tools read the local one). Names in those chains are compared ignoring case and
+Unicode normalisation, as Windows and macOS would once the archive is extracted, so
+`A` -> `..` followed by `a/x` is reported too. The scan judges each member by its
+name: once one member is reported, treat the whole archive as unsafe, because what
+later members reach on disk may differ. Only a regular file is read, so a FIFO or a
+device is refused without blocking, and a file that is not a zip or tar archive gives
+one line saying so.
 
 ## What safejoin does not do
 
@@ -203,8 +224,9 @@ from the central directory name (streaming unzip tools read the local one).
 - It cannot tell a hard link from an ordinary file by path. `safe_open` refuses to
   write to a file with several links, but `safe_join` and reads cannot detect them.
 - Case-insensitive or normalising filesystems (macOS, Windows) may map two different
-  names to one file. That never moves a file outside the base, but deny lists keyed on
-  names are not reliable there.
+  names to one file. In resolved mode that never moves a path outside the base,
+  because containment is checked on the directory itself, but deny lists keyed on
+  names are not reliable there. `is_within(..., resolve=False)` compares text only.
 
 ## Upgrading from 0.2
 
@@ -222,4 +244,18 @@ The public names, parameters and defaults are unchanged. What changed in 1.0.0:
 - `safe_join` with many parts or very deep paths, `symlinks="deny"` and
   `safejoin scan` on very deep member names are linear instead of quadratic;
 - the command line exits 130 when interrupted and 1 quietly when its output is closed,
-  and cuts usage errors to 200 characters.
+  and cuts usage errors to 200 characters;
+- resolved mode decides containment by the directory itself: a link to a directory
+  whose name differs from the base only in case (a case-sensitive folder, the Kelvin
+  sign) was accepted by 0.2 and is now refused;
+- on Windows, a stream of a symlink or junction (`link:stream`) is refused even with
+  `windows_rules=False`; 0.2 returned a path that wrote into the link's target;
+- `is_within(..., resolve=False)` on Windows ignores the case of ASCII letters only
+  (0.2 lower-cased every character);
+- a name too long for the OS raises `InvalidPartError` on every platform (0.2 raised
+  `SymlinkError` on Linux);
+- `safejoin scan` also reports symlink chains that differ only in case, refuses
+  anything but a regular file without blocking, and reports a file that is not an
+  archive in one line;
+- the command line writes results on stdout in the file system encoding, so a piped
+  path is the real one, and has `--version` and `python -m safejoin`.
