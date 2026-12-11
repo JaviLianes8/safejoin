@@ -10,6 +10,7 @@ import sys
 from collections.abc import Sequence
 from typing import NoReturn
 
+from . import __version__
 from ._errors import UnsafePathError
 from ._join import is_within, safe_join
 from ._scan import scan_archive
@@ -51,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
     check = sub.add_parser("check", help="join parts onto a base and print the safe path")
     check.add_argument("base", help="trusted base directory")
@@ -118,15 +120,22 @@ def _scan(args: argparse.Namespace) -> int:
     count, problems = scan_archive(args.archive)
     for problem in problems:
         print(f"safejoin: unsafe: {problem}", file=sys.stderr)
-    print(f"{count} members checked, {len(problems)} unsafe")
+    noun = "member" if count == 1 else "members"
+    print(f"{count} {noun} checked, {len(problems)} unsafe")
     return 1 if problems else 0
 
 
-def _tolerant_streams() -> None:
-    """Never crash on a path the console encoding cannot show."""
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(errors="backslashreplace")
+def _set_up_streams() -> None:
+    """Print paths on stdout exactly as the OS spells them; never crash on stderr.
+
+    A pipe on Windows would otherwise get the ANSI code page, and a name it cannot
+    encode would come out escaped: a path that does not exist.
+    """
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        encoding, errors = sys.getfilesystemencoding(), sys.getfilesystemencodeerrors()
+        sys.stdout.reconfigure(encoding=encoding, errors=errors)
+    if isinstance(sys.stderr, io.TextIOWrapper):
+        sys.stderr.reconfigure(errors="backslashreplace")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -136,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     docs/readme.txt
     0
     """
-    _tolerant_streams()
+    _set_up_streams()
     args = build_parser().parse_args(argv)
     handlers = {"check": _check, "within": _within, "member": _member, "scan": _scan}
     try:
@@ -153,7 +162,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             # Windows reports a closed pipe as EINVAL on some versions, not EPIPE.
             _silence_stdout()
             return 1
-        print(f"safejoin: error: {brief(exc)}", file=sys.stderr)
+        # Messages of this package are already short; anything else is cut.
+        message = str(exc) if isinstance(exc, ValueError) else brief(exc)
+        print(f"safejoin: error: {message}", file=sys.stderr)
         return 1
     return code
 

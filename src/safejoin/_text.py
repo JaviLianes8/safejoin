@@ -47,10 +47,16 @@ def os_reason(error: BaseException) -> str:
 
 
 def brief(error: BaseException) -> str:
-    """The message of an error from elsewhere (zipfile, tarfile), cut to 120 characters.
+    """An error from elsewhere (zipfile, tarfile, the OS) in one line of at most 60 characters.
+
+    An ``OSError`` with a reason is reduced to it, so the path it quotes is left out.
 
     >>> brief(ValueError("bad " + "x" * 500))[-8:]
     'xxxxx...'
+    >>> brief(FileNotFoundError(2, "No such file or directory", "x" * 500))
+    'No such file or directory'
     """
-    text = str(error)
-    return text if len(text) <= 2 * LIMIT else text[: 2 * LIMIT - 3] + "..."
+    if isinstance(error, OSError) and error.strerror:
+        return os_reason(error)
+    text = " ".join(str(error).split())
+    return text if len(text) <= LIMIT else text[: LIMIT - 3] + "..."

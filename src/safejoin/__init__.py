@@ -11,8 +11,6 @@
 ('allow_inside', 'deny')
 """
 
-from __future__ import annotations
-
 from ._archive import link_target_parts, member_parts, safe_link_target, safe_member_path
 from ._errors import (
     AbsolutePartError,
